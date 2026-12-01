@@ -79,6 +79,15 @@ type top_level_route = {
   unsupported_reference : bool;
 }
 
+type consumer = {
+  username : string;
+  groups : string list;
+  keyauth_credential_count : int;
+}
+(** Consumer/group identities for the bounded Key Auth + ACL slice. Credential
+    secrets are validated for presence/uniqueness during parsing but never
+    retained in this AST or emitted in reports. *)
+
 type config = {
   services       : service list;
   global_plugins : plugin list;
@@ -91,4 +100,8 @@ type config = {
       (* Routes authored at the document root. String service references are
          also inserted into the matching service's [routes]; a missing service
          becomes a denying route, while non-string references are unsupported. *)
+  consumers : consumer list;
+  consumer_boundary : string option;
+      (* A present value makes an active ACL snapshot unsupported. Legacy
+         non-ACL configs do not parse Consumer identity fields. *)
 }

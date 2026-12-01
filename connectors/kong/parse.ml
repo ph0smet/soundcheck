@@ -680,13 +680,101 @@ let config_of (v : Yaml.value) : Ast.config =
     global_plugins;
     scoped_plugins;
     top_level_routes;
+    consumers = [];
+    consumer_boundary = None;
   }
+
+(* ACL membership comes from Consumer ACL records, not from the request's
+   generic authenticated bit. Parse this only for an active HTTP ACL plugin so
+   legacy configurations retain their existing Consumer boundary. The accepted
+   shape is deliberately narrower than decK's complete Consumer schema; any
+   extra identity or credential source needs separate semantics. Secrets are
+   checked for uniqueness here, then discarded. *)
+let acl_consumers_of (value : Yaml.value) : (Ast.consumer list, string) result =
+  try
+    let root = object_at "config" value in
+    (match List.assoc_opt "consumer_groups" root with
+     | None | Some (`A []) -> ()
+     | Some _ -> invalid "config.consumer_groups" "absent or empty for ACL verification");
+    let values =
+      match List.assoc_opt "consumers" root with
+      | Some (`A (_ :: _ as values)) -> values
+      | _ -> invalid "config.consumers" "a non-empty complete Consumer array for ACL verification"
+    in
+    let usernames = Hashtbl.create (List.length values) in
+    let keys = Hashtbl.create (List.length values) in
+    let member_string where fields name =
+      match List.assoc_opt name fields with
+      | Some (`String text) when text <> "" -> text
+      | _ -> invalid (where ^ "." ^ name) "a non-empty string"
+    in
+    let array where fields name =
+      match List.assoc_opt name fields with
+      | None -> []
+      | Some (`A values) -> values
+      | _ -> invalid (where ^ "." ^ name) "an array"
+    in
+    let only_fields where allowed fields =
+      List.iter
+        (fun (name, _) ->
+          if not (List.mem name allowed) then
+            raise (Invalid_config (Printf.sprintf "%s has unsupported field %S" where name)))
+        fields
+    in
+    let consumers =
+      List.mapi
+        (fun index raw : Ast.consumer ->
+          let where = Printf.sprintf "config.consumers[%d]" index in
+          let fields = object_at where raw in
+          only_fields where [ "username"; "acls"; "keyauth_credentials" ] fields;
+          let username = member_string where fields "username" in
+          if Hashtbl.mem usernames username then
+            raise (Invalid_config (Printf.sprintf "duplicate ACL Consumer username %S" username));
+          Hashtbl.add usernames username ();
+          let groups =
+            array where fields "acls"
+            |> List.mapi (fun index raw ->
+                 let where = Printf.sprintf "%s.acls[%d]" where index in
+                 let fields = object_at where raw in
+                 only_fields where [ "group" ] fields;
+                 member_string where fields "group")
+          in
+          if List.length groups <> List.length (List.sort_uniq String.compare groups) then
+            raise (Invalid_config (where ^ ".acls has duplicate group names"));
+          let credentials =
+            array where fields "keyauth_credentials"
+            |> List.mapi (fun index raw ->
+                 let where = Printf.sprintf "%s.keyauth_credentials[%d]" where index in
+                 let fields = object_at where raw in
+                 only_fields where [ "key" ] fields;
+                 let key = member_string where fields "key" in
+                 if Hashtbl.mem keys key then
+                   raise (Invalid_config ("duplicate Key Auth credential key in Consumer snapshot"));
+                 Hashtbl.add keys key ();
+                 key)
+          in
+          { username;
+            groups = List.sort String.compare groups;
+            keyauth_credential_count = List.length credentials })
+        values
+    in
+    Ok (List.sort (fun (a : Ast.consumer) b -> String.compare a.username b.username) consumers)
+  with Invalid_config message -> Error message
 
 let parse_string (s : string) : (Ast.config, string) result =
   let result =
     let* value = yaml_value ~where:"config" s in
     let* () = check_structure value in
-    Ok (config_of value)
+    let config = config_of value in
+    if List.exists
+         (fun (plugin : Ast.plugin) ->
+           plugin.name = "acl" && Plugin_support.active_http plugin)
+         (Plugin_support.all config)
+    then
+      (match acl_consumers_of value with
+       | Ok consumers -> Ok { config with consumers }
+       | Error consumer_boundary -> Ok { config with consumer_boundary = Some consumer_boundary })
+    else Ok config
   in
   Result.map_error (fun message -> "invalid Kong config: " ^ message) result
 
