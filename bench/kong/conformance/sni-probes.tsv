@@ -1,0 +1,15 @@
+# name|scheme|method|path|host|sni|principal|headers|decision|route|service|status|model-class|flavors|source-ip
+# Traditional's accepted exact-SNI route and HTTP bypass. Existing mixed
+# probes cover exact SNI in compatible without a wildcard in the same config.
+sni-edge-match|https|GET|/sni-edge-exact|unrelated.example|api.example.com|anonymous|-|allow|sni-edge-exact|sni-upstream|200|exact|traditional|-
+sni-edge-mismatch|https|GET|/sni-edge-exact|api.example.com|other.example.com|anonymous|-|deny|-|-|404|exact|traditional|-
+sni-edge-http-bypass|http|GET|/sni-edge-exact|unrelated.example|-|anonymous|-|deny|sni-edge-exact|sni-upstream|426|exact|traditional|-
+# Compatible-only target observations. The shared verifier returns whole-config
+# Unknown/Unsupported for every row; no modeled agreement is credited.
+wild-sni-suffix-subdomain|https|GET|/sni-edge-suffix|unrelated.example|a.example.com|anonymous|-|allow|sni-edge-suffix|sni-upstream|200|unsupported|traditional_compatible|-
+wild-sni-suffix-deep|https|GET|/sni-edge-suffix|-|a.b.example.com|anonymous|-|allow|sni-edge-suffix|sni-upstream|200|unsupported|traditional_compatible|-
+wild-sni-suffix-apex|https|GET|/sni-edge-suffix|-|example.com|anonymous|-|deny|-|-|404|unsupported|traditional_compatible|-
+wild-sni-suffix-lookalike|https|GET|/sni-edge-suffix|-|a.example.com.evil|anonymous|-|deny|-|-|404|unsupported|traditional_compatible|-
+wild-sni-prefix-subdomain|https|GET|/sni-edge-prefix|-|api.example.net|anonymous|-|allow|sni-edge-prefix|sni-upstream|200|unsupported|traditional_compatible|-
+wild-sni-prefix-negative|https|GET|/sni-edge-prefix|-|other.example.net|anonymous|-|deny|-|-|404|unsupported|traditional_compatible|-
+wild-sni-http-bypass|http|GET|/sni-edge-suffix|unrelated.example|-|anonymous|-|deny|sni-edge-suffix|sni-upstream|426|unsupported|traditional_compatible|-

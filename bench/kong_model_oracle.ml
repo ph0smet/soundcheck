@@ -102,7 +102,10 @@ let () =
   let request : Ir.request =
     { object_request = None; principal;
       action = String.uppercase_ascii Sys.argv.(4);
-      resource = Sys.argv.(5);
+      (* The harness sends a transport path, while the IR request domain is the
+         path Kong presents to its router after URI normalization. The fixed
+         target tuple remains an independent assertion in run.sh. *)
+      resource = Path_normalization.normalize_literal Sys.argv.(5);
       context = headers;
       source = source_ip;
       host = String.lowercase_ascii Sys.argv.(6);

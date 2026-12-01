@@ -26,3 +26,11 @@ services:
         paths: ['~/exact-escaped/a\.b']
       - name: unanchored
         paths: ['~/exact-unanchored/[0-9]+']
+      # Raw-path probes exercise the router's normalized request domain.
+      # Encoded slash stays distinct from a literal slash.
+      - name: normalize-admin
+        paths: [/norm/admin]
+      - name: normalize-encoded-slash
+        paths: ['/norm/a%2Fb']
+      - name: normalize-literal-slash
+        paths: [/norm/a/b]

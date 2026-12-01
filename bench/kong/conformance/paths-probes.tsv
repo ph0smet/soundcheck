@@ -11,3 +11,14 @@ escaped-dot-literal|http|GET|/exact-escaped/a.b|-|-|anonymous|-|allow|escaped-do
 escaped-dot-not-wildcard|http|GET|/exact-escaped/axb|-|-|anonymous|-|deny|-|-|404|exact|both|-
 regex-prefix-suffix|http|GET|/exact-unanchored/42/suffix|-|-|anonymous|-|allow|unanchored|paths-upstream|-|conservative|both|-
 default-deny|http|GET|/not-configured|-|-|anonymous|-|deny|-|-|404|exact|both|-
+# Raw transport paths, kept raw by curl --path-as-is. Expected router paths are
+# fixed in docs/plans/2026-12-kong-conformance-depth.md from pinned Kong source.
+raw-percent-letter|http|GET|/norm/%61dmin|-|-|anonymous|-|allow|normalize-admin|paths-upstream|200|exact|both|-
+raw-percent-dot|http|GET|/norm/a/%2e%2e/admin|-|-|anonymous|-|allow|normalize-admin|paths-upstream|200|exact|both|-
+raw-literal-dot|http|GET|/norm/a/../admin|-|-|anonymous|-|allow|normalize-admin|paths-upstream|200|exact|both|-
+raw-double-slash|http|GET|/norm//admin|-|-|anonymous|-|allow|normalize-admin|paths-upstream|200|exact|both|-
+raw-percent-dot-slash|http|GET|/norm//a/%2e%2e//%61dmin|-|-|anonymous|-|allow|normalize-admin|paths-upstream|200|exact|both|-
+raw-reserved-slash|http|GET|/norm/a%2fb|-|-|anonymous|-|allow|normalize-encoded-slash|paths-upstream|200|exact|both|-
+raw-literal-slash|http|GET|/norm/a/b|-|-|anonymous|-|allow|normalize-literal-slash|paths-upstream|200|exact|both|-
+raw-traversal-other|http|GET|/norm/admin/../other|-|-|anonymous|-|deny|-|-|404|exact|both|-
+raw-once-only-percent|http|GET|/norm/%252e%252e/admin|-|-|anonymous|-|deny|-|-|404|exact|both|-
