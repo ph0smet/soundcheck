@@ -48,7 +48,7 @@ let usage () =
      usage: soundcheck rbac sequence BEFORE.json AFTER.json --contract SEQUENCE.json [--format human|json|github] [--evidence-dir NEW_DIRECTORY]\n\
     \  Verify versioned static RBAC access requirements, or verify a repair and preserve other decisions.\n\
      usage: soundcheck network-policy verify SNAPSHOT.json --contract CONTRACT.json [--format human|json] [--evidence-dir NEW_DIRECTORY]\n\
-     usage: soundcheck profile kong|kubernetes-network-policy|kubernetes-rbac|kubernetes-rbac-policy-change[-v2]|kubernetes-rbac-policy-sequence[-v2] [--format human|json]\n\
+     usage: soundcheck profile kong|kubernetes-network-policy|kubernetes-rbac|kubernetes-rbac-policy-change[-v2]|kubernetes-rbac-policy-sequence[-v2|-v3] [--format human|json]\n\
     \  Kong accepts --profile-version 11|12 (default 11).\n\
     \  RBAC also accepts --contract-version 1|2|3|4|5|6|7|8|9|10 (default 1).\n\
     \  Print the versioned connector assurance profile and exit.\n\
@@ -457,8 +457,8 @@ let run_profile connector rest =
     | _ -> usage () in
   let format,version = options None None rest in
   if not (List.mem connector ["kong";"kubernetes-network-policy";"kubernetes-rbac";"kubernetes-rbac-policy-change";
-      "kubernetes-rbac-policy-change-v2";"kubernetes-rbac-policy-sequence";"kubernetes-rbac-policy-sequence-v2"]) then begin
-    Printf.eprintf "unknown connector %S (expected kong|kubernetes-network-policy|kubernetes-rbac|kubernetes-rbac-policy-change[-v2]|kubernetes-rbac-policy-sequence[-v2])\n" connector;
+      "kubernetes-rbac-policy-change-v2";"kubernetes-rbac-policy-sequence";"kubernetes-rbac-policy-sequence-v2";"kubernetes-rbac-policy-sequence-v3"]) then begin
+    Printf.eprintf "unknown connector %S (expected kong|kubernetes-network-policy|kubernetes-rbac|kubernetes-rbac-policy-change[-v2]|kubernetes-rbac-policy-sequence[-v2|-v3])\n" connector;
     exit 2
   end;
   let rendered =
@@ -469,6 +469,8 @@ let run_profile connector rest =
     | "kubernetes-rbac-policy-change-v2",Json -> Soundcheck_kubernetes_rbac.Policy_change.profile_json_for_version 2
     | "kubernetes-rbac-policy-sequence-v2",Human -> Soundcheck_kubernetes_rbac.Policy_sequence.profile_human_for_version 2
     | "kubernetes-rbac-policy-sequence-v2",Json -> Soundcheck_kubernetes_rbac.Policy_sequence.profile_json_for_version 2
+    | "kubernetes-rbac-policy-sequence-v3",Human -> Soundcheck_kubernetes_rbac.Policy_sequence.profile_human_for_version 3
+    | "kubernetes-rbac-policy-sequence-v3",Json -> Soundcheck_kubernetes_rbac.Policy_sequence.profile_json_for_version 3
     | "kubernetes-rbac-policy-sequence",Human ->
       Soundcheck_kubernetes_rbac.Policy_sequence.profile_human
     | "kubernetes-rbac-policy-sequence",Json -> Soundcheck_kubernetes_rbac.Policy_sequence.profile_json

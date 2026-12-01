@@ -76,8 +76,9 @@ dune build bench/kubernetes-rbac/model_oracle.exe bench/kubernetes-rbac/policy_c
   --module-metadata "$soundcheck_build_dir/kubernetes-module.json" \
   --output "$soundcheck_build_dir/policy-changes/results.json"
 
-# Schema-2 ordinary deletes use the actual generic storage delete path; selected
-# access clauses are independently replayed at S0 and every derived state.
+# Schema-2 ordinary deletes and the schema-3 same-name binding replacement use
+# the generic storage delete path; selected access clauses are independently
+# replayed at S0 and every derived state.
 "$soundcheck_python" "$soundcheck_script_dir/run_policy_retirement.py" \
   --reference "$soundcheck_build_dir/reference-oracle" \
   --soundcheck "$soundcheck_repo_root/_build/default/cli/main.exe" \

@@ -28,7 +28,7 @@ function contractInfo(source:string,mode:RbacMode):ContractInfo {
   if (!Number.isInteger(schema) || typeof schema!=="number") fail("input","Contract schema_version must be an integer.");
   let accessSchema=schema;
   if(mode==="change"||mode==="sequence") {
-    if(schema!==1&&schema!==2) fail("input","Unsupported policy contract schema; this workspace accepts versions 1 and 2.");
+    if(schema!==1&&schema!==2&&(mode!=="sequence"||schema!==3)) fail("input",`Unsupported policy contract schema; this workspace accepts ${mode==="sequence"?"versions 1–3":"versions 1 and 2"}.`);
     if(!c.requirements||typeof c.requirements!=="object"||Array.isArray(c.requirements)) fail("input","Policy contract lacks nested access requirements.");
     accessSchema=(c.requirements as Record<string,unknown>).schema_version as number;
   }
@@ -36,7 +36,7 @@ function contractInfo(source:string,mode:RbacMode):ContractInfo {
   const accessArgs=["profile","kubernetes-rbac","--contract-version",String(accessSchema),"--format","json"];
   const outer=mode==="change"||mode==="sequence";
   return {schema,accessSchema,profileId:outer?`kubernetes-rbac-v1.34-policy-${mode}-v${schema}`:ACCESS_PROFILES[accessSchema-1],accessArgs,
-    profileArgs:outer?["profile",`kubernetes-rbac-policy-${mode}${schema===2?"-v2":""}`,"--format","json"]:accessArgs};
+    profileArgs:outer?["profile",`kubernetes-rbac-policy-${mode}${schema>1?`-v${schema}`:""}`,"--format","json"]:accessArgs};
 }
 function display(args:string[]) { return shellCommand(["soundcheck",...args]); }
 function completedText(result:RunResult,command:string):string {

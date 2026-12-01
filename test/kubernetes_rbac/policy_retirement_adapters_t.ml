@@ -87,17 +87,23 @@ let cases=[
   seq ~contract:"revoked-actor-contract" "revoked-prior-authority" "revoked-actor-after" "authorization_failed" "authorization" (Some 2) 3;
   seq ~contract:"handoff-contract" ~baseline:"handoff-before" "handoff" "handoff-repaired" "valid_sequence" "complete" None 0;
   seq ~contract:"handoff-contract" ~baseline:"handoff-before" "handoff-gap" "handoff-invariant-failed" "invariant_failed" "state_invariants" (Some 1) 3;
+  seq ~contract:"same-name-contract" ~baseline:"same-name-before" "same-name-valid" "same-name-repaired" "valid_sequence" "complete" None 0;
+  seq ~contract:"same-name-contract" ~baseline:"same-name-gap-before" "same-name-gap" "same-name-gap-repaired" "invariant_failed" "state_invariants" (Some 1) 3;
+  seq ~contract:"same-name-cluster-contract" ~baseline:"same-name-cluster-before" "same-name-cluster-valid" "same-name-cluster-repaired" "valid_sequence" "complete" None 0;
   change "delete-binding" "delete-after" "valid_change" 0;
   change ~contract:"delete-role-contract" ~baseline:"delete-after" "delete-role" "repaired" "valid_change" 0;
   change ~contract:"delete-unauthorized-contract" "delete-without-authority" "delete-after" "authorization_failed" 3;
 ]
 let frozen case=if case.mode="sequence" then sequence_canonical (source case.contract) else change_canonical (source case.contract)
-let profile case="kubernetes-rbac-v1.34-policy-"^case.mode^"-v2"
+let version case=match field "schema_version" (I.parse (source case.contract)) with
+  | `Number value -> int_of_string value | _ -> failwith "schema version expected"
+let profile case="kubernetes-rbac-v1.34-policy-"^case.mode^"-v"^string_of_int (version case)
 let assert_report case report =
-  check (case.id^" new outer schema") (field "schema_version" report=`Number "2");
+  let outer=`Number (string_of_int (version case)) in
+  check (case.id^" new outer schema") (field "schema_version" report=outer);
   check (case.id^" exact result") (string "result" report=case.result);
   check (case.id^" explicit profile") (string "profile" (field "assurance" report)=profile case);
-  check (case.id^" bound frozen identity") (field "schema_version" (field "frozen_spec" report)=`Number "2"
+  check (case.id^" bound frozen identity") (field "schema_version" (field "frozen_spec" report)=outer
     && string "canonical" (field "frozen_spec" report)=frozen case);
   List.iter (fun (key,filename) -> check (case.id^" exact "^key^" bytes")
     (string "sha256" (field key (field "inputs" report))=Sha256.string (source filename)))
@@ -149,7 +155,9 @@ let assert_report case report =
               (string "canonical" (field "frozen_spec" nested)=frozen case);
             check "invariant report has a distinct property" (string "property" nested="rbac-sequence-invariants");
             if expected="violated" then begin
-              check "invariant identifies selected access clause" (string "name" (field "clause" nested)="configmaps-required");
+              let selected=List.map (fun x -> match x with `String s -> s | _ -> assert false)
+                (array "invariants" (I.parse (source case.contract))) in
+              check "invariant identifies selected access clause" (List.mem (string "name" (field "clause" nested)) selected);
               check "invariant retains a ConfigMap witness"
                 (string "resource_kind" (field "object_request" (field "counterexample" nested))="configmaps")
             end
@@ -167,10 +175,10 @@ let assert_report case report =
 
 let evidence_checks case directory stdout =
   let manifest=I.parse (read (Filename.concat directory "manifest.json")) in
-  check "versioned retirement evidence schema" (field "schema_version" manifest=`Number "2");
+  check "versioned retirement evidence schema" (field "schema_version" manifest=`Number (string_of_int (version case)));
   check "exact single-run report persisted" (read (Filename.concat directory "report.json")=stdout);
   check "entire frozen contract persisted" (read (Filename.concat directory "contract.json")=frozen case^"\n");
-  let profile_json=if case.mode="sequence" then K.Policy_sequence.profile_json_for_version 2
+  let profile_json=if case.mode="sequence" then K.Policy_sequence.profile_json_for_version (version case)
     else K.Policy_change.profile_json_for_version 2 in
   check "matching profile persisted" (read (Filename.concat directory "profile.json")=profile_json^"\n");
   let artifacts=array "artifacts" manifest in
@@ -268,7 +276,28 @@ let mcp_checks directory binary =
       "arguments",`O ["config",`String (source case.candidate)]])) in
     assert_report case (field "structuredContent" response);
     close_out child.input;let _,status=Unix.waitpid [] child.pid in child.reaped<-true;
-    check "deletion MCP clean exit" (status=Unix.WEXITED 0 && read child.error=""))
+    check "deletion MCP clean exit" (status=Unix.WEXITED 0 && read child.error=""));
+  List.iter (fun id ->
+    let case=List.find (fun c -> c.id=id) cases in
+    let cp,bp,_=case_paths directory case in
+    with_child directory binary ["mcp";"--connector";"kubernetes-rbac";"--contract";cp;"--baseline";bp] (fun child ->
+      ignore (exchange child 1 "initialize" (`O ["protocolVersion",`String "2024-11-05";
+        "capabilities",`O [];"clientInfo",`O ["name",`String "replacement-acceptance";"version",`String "1"]]));
+      send child (`O ["jsonrpc",`String "2.0";"method",`String "notifications/initialized"]);
+      let tools=array "tools" (field "result" (exchange child 2 "tools/list" (`O []))) in
+      check "schema3 MCP describes gap authority and invariant" (List.length tools=1 &&
+        contains (string "description" (List.hd tools)) "gap state" &&
+        field "required" (field "inputSchema" (List.hd tools))=strings ["config"]);
+      write cp "{}";write bp "{}";Sys.remove cp;Sys.remove bp;
+      let response=field "result" (exchange child 3 "tools/call" (`O ["name",`String "sequence";
+        "arguments",`O ["config",`String (source case.candidate)]])) in
+      assert_report case (field "structuredContent" response);
+      let denied=exchange child 4 "tools/call" (`O ["name",`String "sequence";
+        "arguments",`O ["config",`String (source case.candidate);"invariants",`A []]]) in
+      check "schema3 MCP rejects mutable selection" (field "code" (field "error" denied)=`Number "-32602");
+      close_out child.input;let _,status=Unix.waitpid [] child.pid in child.reaped<-true;
+      check "schema3 MCP clean exit" (status=Unix.WEXITED 0 && read child.error="")))
+    ["same-name-valid";"same-name-gap"]
 
 let gate_checks directory binary helper =
   let workspace=Filename.concat directory "workspace" and action=Filename.concat directory "action"
@@ -328,7 +357,25 @@ let gate_checks directory binary helper =
   write cp "{}";write sp (source deletion.candidate);
   let code,out,err=execute ~overrides:["SOUNDCHECK_MODE_INPUT","change"] () in
   check "trusted base deletion gate passes exact frozen deletion" (code=0 && err="" && contains out "valid_change" &&
-    contains out "delete-existing" && contains out "policy-change-v2")
+    contains out "delete-existing" && contains out "policy-change-v2");
+  let gap=List.find (fun c -> c.id="same-name-gap") cases in
+  write cp (source gap.contract);write sp (source gap.baseline);
+  ignore (git ["add";"--";"contract.json";"snapshot.json"]);
+  let approved=commit () in write event (event_for approved);
+  write cp "{}";write sp (source gap.candidate);
+  let code,out,err=execute () in
+  check "trusted base schema3 catches gap despite candidate contract edit"
+    (code=3 && err="" && contains out "invariant_failed" && contains out "policy-sequence-v3" &&
+      contains out ("Approved contract: "^approved^":contract.json"));
+  let valid=List.find (fun c -> c.id="same-name-valid") cases in
+  write cp (source valid.contract);write sp (source valid.baseline);
+  ignore (git ["add";"--";"contract.json";"snapshot.json"]);
+  let approved=commit () in write event (event_for approved);
+  write cp "{}";write sp (source valid.candidate);
+  let code,out,err=execute () in
+  check "trusted base schema3 replacement passes from approved baseline"
+    (code=0 && err="" && contains out "valid_sequence" && contains out "policy-sequence-v3" &&
+      contains out ("Approved baseline: "^approved^":snapshot.json"))
 
 let () =
   let binary=Sys.argv.(1) and helper=Sys.argv.(2) in
@@ -346,6 +393,11 @@ let () =
     let code,out,err=run binary ["rbac";"check-contract";cp] in
     check "contract review includes deletion and invariant selection"
       (code=0 && err="" && contains out "delete-existing" && contains out "configmaps-required" && contains out "S0");
+    let replacement=List.find (fun c -> c.id="same-name-valid") cases in
+    let replacement_cp,_,_=case_paths directory replacement in
+    let code,out,err=run binary ["rbac";"check-contract";replacement_cp] in
+    check "schema3 review names changed roleRef and gap must-allow"
+      (code=0 && err="" && contains out "same-name" && contains out "changed roleRef" && contains out "gap");
     List.iter (fun format ->
       let case=List.find (fun c -> c.id="initial-required-access-loss") cases in
       let cp,bp,ap=case_paths directory case in
@@ -360,7 +412,8 @@ let () =
       let code,out,err=run binary ["profile";selector;"--format";format] in
       check "explicit profiles distinguish legacy/new versions" (code=0 && err="" && contains out expected)) ["human";"json"])
       ["kubernetes-rbac-policy-change","policy-change-v1";"kubernetes-rbac-policy-change-v2","policy-change-v2";
-       "kubernetes-rbac-policy-sequence","policy-sequence-v1";"kubernetes-rbac-policy-sequence-v2","policy-sequence-v2"];
+       "kubernetes-rbac-policy-sequence","policy-sequence-v1";"kubernetes-rbac-policy-sequence-v2","policy-sequence-v2";
+       "kubernetes-rbac-policy-sequence-v3","policy-sequence-v3"];
     List.iter (fun bad ->
       write cp (I.json bad);
       let code,_,err=run binary ["rbac";"check-contract";cp] in

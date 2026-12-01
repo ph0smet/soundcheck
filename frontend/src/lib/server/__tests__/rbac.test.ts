@@ -45,6 +45,38 @@ describe.runIf(existsSync(binary))("real CLI RBAC web adapter",()=>{
     expect(result.exitCode).toBe(3);expect(result.report.result).toBe("invariant_failed");
     expect(result.report).toMatchObject({phase:"state_invariants",failing_step:1});gap=result;
   });
+  it("accepts schema-3 binding replacement and gap evidence",async()=>{
+    const base=examples.find(e=>e.id==="migration")!;
+    for(const [id,before,after,result,step] of [
+      ["replacement","same-name-before.json","same-name-repaired.json","valid_sequence",null],
+      ["replacement-gap","same-name-gap-before.json","same-name-gap-repaired.json","invariant_failed",1],
+      ["cluster-replacement","same-name-cluster-before.json","same-name-cluster-repaired.json","valid_sequence",null],
+    ] as const) {
+      const input={...base,id,contract:await read(retirement+(id==="cluster-replacement"?"same-name-cluster-contract.json":"same-name-contract.json")),
+        baseline:await read(retirement+before),candidate:await read(retirement+after)};
+      const accepted=await execute(input);expect(accepted.ok,JSON.stringify(accepted)).toBe(true);if(!accepted.ok)continue;
+      expect(accepted.report).toMatchObject({schema_version:3,result,failing_step:step,
+        assurance:{profile:"kubernetes-rbac-v1.34-policy-sequence-v3"}});
+      expect(accepted.profile).toMatchObject({schema_version:3,id:"kubernetes-rbac-v1.34-policy-sequence-v3"});
+      const files=new Map(Object.entries(unzipSync(Buffer.from(accepted.evidenceArchive.base64,"base64"))).map(([key,v])=>[key,Buffer.from(v)]));
+      expect(JSON.parse(files.get("manifest.json")!.toString())).toMatchObject({schema_version:3});
+      const run={mode:input.mode,candidate:input.candidate,baseline:input.baseline,stdout:files.get("report.json")!.toString(),
+        report:accepted.report,profile:accepted.profile,accessProfile:accepted.accessProfile,engine:accepted.provenance.engine};
+      expect(()=>validateRbacEvidence(files,run)).not.toThrow();
+      const tampered=JSON.parse(JSON.stringify(accepted.report));tampered.assurance.profile="kubernetes-rbac-v1.34-policy-sequence-v2";
+      expect(()=>rbacSequenceReport(tampered,"report")).toThrow();
+      for(const mutation of ["invariants","pair"] as const) {
+        const changed=JSON.parse(JSON.stringify(accepted.report));const frozen=JSON.parse(changed.frozen_spec.canonical);
+        if(mutation==="invariants")frozen.invariants=[];
+        else frozen.steps[1].target.name="other";
+        changed.frozen_spec.canonical=JSON.stringify(frozen);
+        expect(()=>rbacSequenceReport(changed,"report")).toThrow();
+      }
+      const wrongManifest=new Map(files);const manifest=JSON.parse(wrongManifest.get("manifest.json")!.toString());
+      manifest.schema_version=2;wrongManifest.set("manifest.json",Buffer.from(JSON.stringify(manifest)));
+      expect(()=>validateRbacEvidence(wrongManifest,run)).toThrow();
+    }
+  });
   it("accepts failed candidate access in verify and repair",async()=>{
     for(const id of ["access","repair"]) {
       const result=await execute({...examples.find(e=>e.id===id)!,candidate:await read(retirement+"before.json")});

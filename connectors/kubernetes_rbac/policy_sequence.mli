@@ -1,5 +1,7 @@
 (** Ordered conditional policy changes; final access plus preservation at every
-    post-step state. Authorization is deterministic native-policy analysis. *)
+    post-step state. Schema 3 permits one adjacent binding delete/create pair
+    and requires a named must-allow invariant in the gap. Authorization is
+    deterministic native-policy analysis. *)
 type outcome = Valid_sequence | Authorization_failed | Contract_failed | Invariant_failed | Out_of_scope_regression | Unknown
 type phase = Preparation | Authorization | Final_verification | State_invariants | Intermediate_preservation | Complete
 val phase_name : phase -> string

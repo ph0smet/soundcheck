@@ -229,6 +229,95 @@ let () =
   let revoke=run ~spec:(spec (sequence revoke_steps)) ~before:(source (admin@keeper)) (source keeper) in
   outcome "prior removal revokes later authority" P.Authorization_failed revoke;
   check "revoked at second step" ((P.evaluation revoke).failing_step=Some 2);
+
+  let replacement_requirements=replace "change_scope" (`A [`O (scope "configmaps");`O (scope "secrets")]) requirements in
+  let old_role=role "old-role" [config] and new_role=role "new-role" [config] in
+  let old_binding=binding "active" "old-role" ["workload"] in
+  let new_binding=binding "active" "new-role" ["workload"] in
+  let backup=binding "backup" "old-role" ["workload"] in
+  let pair=[step ~kind:"RoleBinding" "delete-existing" "active";
+    step ~kind:"RoleBinding" "create" "active"] in
+  let replacement_spec=spec (sequence ~version:3 ~requirements:replacement_requirements pair) in
+  check "schema 3 roundtrip and nested version 2"
+    (S.canonical (S.of_string (S.canonical replacement_spec) |> ok)=S.canonical replacement_spec &&
+      List.for_all (fun change -> C.version change=2) (S.steps replacement_spec));
+  let replacement_before=source (admin@[old_role;new_role;old_binding;backup]) in
+  let replacement_after=source (admin@[old_role;new_role;new_binding;backup]) in
+  let replaced=run ~spec:replacement_spec ~before:replacement_before replacement_after in
+  outcome "same-name binding replacement retains required access through backup" P.Valid_sequence replaced;
+  check "schema 3 state and profile identity" (let report=P.to_json replaced |> parse in
+    field "schema_version" report=`Number "3" &&
+      field "profile" (field "assurance" report)=str (P.profile_id_for_version 3) &&
+      List.map (fun (state : P.invariant) -> state.state) (P.evaluation replaced).state_invariants=[0;1;2]);
+  let replacement_files=evidence "same-name replacement" replaced in
+  check "schema 3 evidence binds gap state" (let manifest=List.assoc "manifest.json" replacement_files |> parse in
+    field "schema_version" manifest=`Number "3" &&
+      List.mem_assoc "states/state-001.json" replacement_files &&
+      List.mem_assoc "invariants/state-001/manifest.json" replacement_files &&
+      List.assoc "contract.json" replacement_files=S.canonical replacement_spec^"\n");
+  let gap_before=source (admin@[old_role;new_role;old_binding]) in
+  let gap_after=source (admin@[old_role;new_role;new_binding]) in
+  let gap=run ~spec:replacement_spec ~before:gap_before gap_after in
+  outcome "gap without backup violates must-allow invariant" P.Invariant_failed gap;
+  check "gap failure is state 1" ((P.evaluation gap).phase=P.State_invariants &&
+    (P.evaluation gap).failing_step=Some 1);
+  let no_delete=source (authority ~verbs:["create";"update"] ()@[old_role;new_role;old_binding;backup]) in
+  let no_delete_after=source (authority ~verbs:["create";"update"] ()@[old_role;new_role;new_binding;backup]) in
+  let denied=run ~spec:replacement_spec ~before:no_delete no_delete_after in
+  outcome "missing named delete fails step 1" P.Authorization_failed denied;
+  check "delete failure step" ((P.evaluation denied).failing_step=Some 1);
+  let no_create=source (authority ~verbs:["delete"] ()@[old_role;new_role;old_binding;backup]) in
+  let no_create_after=source (authority ~verbs:["delete"] ()@[old_role;new_role;new_binding;backup]) in
+  let denied=run ~spec:replacement_spec ~before:no_create no_create_after in
+  outcome "missing create fails step 2" P.Authorization_failed denied;
+  check "create failure step" ((P.evaluation denied).failing_step=Some 2);
+  let new_role_extra=role "new-role" [config;secret] in
+  let denied=run ~spec:replacement_spec
+    ~before:(source (admin@[old_role;new_role_extra;old_binding;backup]))
+    (source (admin@[old_role;new_role_extra;new_binding;backup])) in
+  outcome "missing bind and incomplete policy coverage fail step 2" P.Authorization_failed denied;
+  check "bind failure step" ((P.evaluation denied).failing_step=Some 2);
+  let delegated=role ~kind:"ClusterRole" ~ns:"" "delegated" [
+    rr ~group:K.Input.group ~verbs:["delete";"create";"bind"] ["rolebindings"];config] in
+  let old_self=binding ~role_kind:"ClusterRole" "active" "delegated" ["deployer";"workload"] in
+  let new_self=binding "active" "new-role" ["deployer";"workload"] in
+  let self_before=source [delegated;old_role;new_role;old_self;backup] in
+  let self_after=source [delegated;old_role;new_role;new_self;backup] in
+  let self=run ~spec:replacement_spec ~before:self_before self_after in
+  outcome "old binding cannot authorize its own replacement after deletion" P.Authorization_failed self;
+  check "self-revocation fails creation" ((P.evaluation self).failing_step=Some 2);
+  outcome "unresolved replacement role fails before authorization" P.Unknown
+    (run ~spec:replacement_spec ~before:replacement_before
+      (source (admin@[old_role;new_role;binding "active" "missing" ["workload"];backup])));
+  outcome "direct roleRef update remains rejected" P.Unknown
+    (run ~spec:(spec (sequence ~requirements:replacement_requirements
+      [step ~kind:"RoleBinding" "update-existing" "active"]))
+      ~before:replacement_before replacement_after);
+  outcome "same-name recreation without changed roleRef is rejected" P.Unknown
+    (run ~spec:replacement_spec ~before:replacement_before replacement_before);
+  List.iter (fun (name,value) -> check name (Result.is_error (S.of_string (json value)))) [
+    "schema 3 requires a named must-allow invariant",
+      sequence ~version:3 ~requirements:replacement_requirements ~invariants:["private"] pair;
+    "schema 3 requires its pair",sequence ~version:3 ~requirements:replacement_requirements
+      [step ~kind:"RoleBinding" "delete-existing" "active"];
+    "nonadjacent same-name pair",sequence ~version:3 ~requirements:replacement_requirements
+      [List.hd pair;step "create" "middle";List.nth pair 1];
+    "second same-name pair",sequence ~version:3 ~requirements:replacement_requirements
+      (pair@[step ~kind:"RoleBinding" "delete-existing" "another";
+        step ~kind:"RoleBinding" "create" "another"]);
+    "Role replacement unsupported",sequence ~version:3 ~requirements:replacement_requirements
+      [step "delete-existing" "old-role";step "create" "old-role"];
+    "schema 2 still rejects repeated target",sequence ~version:2 ~requirements:replacement_requirements pair;
+    "schema 1 still rejects repeated target",sequence ~version:1 ~requirements:replacement_requirements pair];
+  let duplicate_creates=[step "create" "duplicate";step "create" "duplicate"] in
+  let duplicate_reason version = match S.of_string (json (sequence ~version duplicate_creates)) with
+    | Error reason -> reason | Ok _ -> "accepted repeated target" in
+  List.iter (fun version -> check (Printf.sprintf "schema %d retains legacy duplicate diagnostic" version)
+    (duplicate_reason version=
+      "sequence_contract.steps[1]: duplicate target; each target may be written only once")) [1;2];
+  check "schema 3 has its own repeated-target boundary"
+    (duplicate_reason 3=
+      "sequence_contract.steps[1]: only one adjacent delete-existing then create of the same binding is supported");
   let raw=role "retired" [] in
   List.iter (fun (key,value) ->
     let object_=replace "metadata" (add key value (field "metadata" raw)) raw in
