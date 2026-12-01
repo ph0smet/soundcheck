@@ -59,7 +59,7 @@ printf '%s\n' 'fixture-source|http|GET|/fixture-source|-|-|anonymous|-|allow|fix
   >> "$soundcheck_test_repo/bench/kong/conformance/ip-probes.tsv"
 cp "$soundcheck_fixture_source" "$soundcheck_test_bin/mock-command"
 chmod +x "$soundcheck_test_bin/mock-command"
-for soundcheck_command in opam dune docker curl; do
+for soundcheck_command in opam dune docker curl python3; do
   ln -s mock-command "$soundcheck_test_bin/$soundcheck_command"
 done
 ln -s "$soundcheck_test_bin/mock-command" \
@@ -305,19 +305,45 @@ for soundcheck_case in raw-valid raw-no-path-as-is; do
   fi
   printf '[ok] harness raw-path mutation: %s\n' "$soundcheck_case"
 done
-# The SNI matrix distinguishes a compatible-only target observation from a
-# shared-profile Unknown/Unsupported boundary. These mutants must fail for
-# the intended routing and schema reasons, not from unrelated Docker errors.
-for soundcheck_case in sni-valid sni-exact-miss sni-wildcard-miss sni-accepted sni-unrelated-rejection; do
+# The SNI matrix binds the exact target router and checks both its routing
+# observations and the traditional schema rejection. Target-selection mutants
+# must fail before an unrelated mock decision can satisfy an exact row.
+for soundcheck_case in sni-valid sni-exact-miss sni-wildcard-miss \
+    sni-prefix-miss sni-http-bypass-miss sni-no-raw-transport sni-accepted \
+    sni-unrelated-rejection sni-oracle-target-omitted sni-oracle-flavor-wrong \
+    sni-oracle-version-wrong; do
   soundcheck_log="$soundcheck_test_dir/$soundcheck_case.commands"
   soundcheck_stdout="$soundcheck_test_dir/$soundcheck_case.stdout"
   soundcheck_stderr="$soundcheck_test_dir/$soundcheck_case.stderr"
   soundcheck_status=0
   printf '%s\n' \
     'fixture-sni-exact|https|GET|/fixture-sni-exact|unrelated.example|api.example.com|anonymous|-|allow|fixture-route|fixture-service|200|exact|traditional|-' \
-    'fixture-sni-wild|https|GET|/fixture-sni-wild|unrelated.example|a.example.com|anonymous|-|allow|fixture-route|fixture-service|200|unsupported|traditional_compatible|-' \
+    'fixture-sni-wild|https|GET|/fixture-sni-wild|unrelated.example|a.example.com|anonymous|-|allow|fixture-route|fixture-service|200|exact|traditional_compatible|-' \
+    'fixture-sni-prefix|https|GET|/fixture-sni-prefix|unrelated.example|api.example.net|anonymous|-|allow|fixture-route|fixture-service|200|exact|traditional_compatible|-' \
+    'fixture-sni-http|http|GET|/fixture-sni-http|unrelated.example|-|anonymous|-|deny|fixture-route|fixture-service|426|exact|traditional_compatible|-' \
+    'sni-edge-uppercase|https|GET|/fixture-sni-case|unrelated.example|API.EXAMPLE.COM|anonymous|-|deny|-|-|404|exact|traditional_compatible|-' \
     > "$soundcheck_test_repo/bench/kong/conformance/sni-probes.tsv"
+  cp "$soundcheck_harness_source" "$soundcheck_test_repo/bench/kong/conformance/run.sh"
+  case "$soundcheck_case" in
+    sni-oracle-target-omitted)
+      sed 's/SOUNDCHECK_KONG_ORACLE_TARGET_VERSION="\$KONG_TARGET_VERSION"/SOUNDCHECK_KONG_ORACLE_TARGET_VERSION=""/' \
+        "$soundcheck_harness_source" \
+        > "$soundcheck_test_repo/bench/kong/conformance/run.sh" ;;
+    sni-oracle-flavor-wrong)
+      sed 's/SOUNDCHECK_KONG_ORACLE_ROUTER_FLAVOR="\$flavor"/SOUNDCHECK_KONG_ORACLE_ROUTER_FLAVOR="traditional"/' \
+        "$soundcheck_harness_source" \
+        > "$soundcheck_test_repo/bench/kong/conformance/run.sh" ;;
+    sni-oracle-version-wrong)
+      sed 's/SOUNDCHECK_KONG_ORACLE_TARGET_VERSION="\$KONG_TARGET_VERSION"/SOUNDCHECK_KONG_ORACLE_TARGET_VERSION="3.9.3"/' \
+        "$soundcheck_harness_source" \
+        > "$soundcheck_test_repo/bench/kong/conformance/run.sh" ;;
+    sni-no-raw-transport)
+      sed 's/== sni-edge-uppercase/== sni-edge-never/' \
+        "$soundcheck_harness_source" \
+        > "$soundcheck_test_repo/bench/kong/conformance/run.sh" ;;
+  esac
   PATH="$soundcheck_test_bin:$PATH" \
+    SOUNDCHECK_KONG_TARGET_VERSION="$(if [[ "$soundcheck_case" == sni-oracle-version-wrong ]]; then printf 3.9.5; else printf 3.9.3; fi)" \
     SOUNDCHECK_HARNESS_TEST_CASE="$soundcheck_case" \
     SOUNDCHECK_HARNESS_TEST_LOG="$soundcheck_log" \
     bash "$soundcheck_test_repo/bench/kong/conformance/run.sh" sni \
@@ -328,7 +354,8 @@ for soundcheck_case in sni-valid sni-exact-miss sni-wildcard-miss sni-accepted s
       fail 'sni selection did not run exactly two router containers'
     expect_contains "$soundcheck_log" 'docker run --rm --env KONG_DATABASE=off --env KONG_ROUTER_FLAVOR=traditional'
     expect_contains "$soundcheck_stdout" 'ok [traditional/sni/invalid-config] wildcard route SNI rejected'
-    expect_contains "$soundcheck_stdout" 'Kong conformance checks passed (matrix: sni; exact=1 conservative=0 unsupported-boundary=1)'
+    expect_contains "$soundcheck_log" 'python3 '
+    expect_contains "$soundcheck_stdout" 'Kong conformance checks passed (matrix: sni; exact=5 conservative=0 unsupported-boundary=0)'
   else
     [[ "$soundcheck_status" -eq 1 ]] || fail "expected sni mutation failure, got $soundcheck_status"
     case "$soundcheck_case" in
@@ -338,10 +365,22 @@ for soundcheck_case in sni-valid sni-exact-miss sni-wildcard-miss sni-accepted s
       sni-wildcard-miss)
         expect_contains "$soundcheck_stderr" 'MISMATCH [traditional_compatible/sni/fixture-sni-wild]'
         expect_absent "$soundcheck_log" 'docker run ' ;;
+      sni-prefix-miss)
+        expect_contains "$soundcheck_stderr" 'MISMATCH [traditional_compatible/sni/fixture-sni-prefix]'
+        expect_absent "$soundcheck_log" 'docker run ' ;;
+      sni-http-bypass-miss)
+        expect_contains "$soundcheck_stderr" 'MISMATCH [traditional_compatible/sni/fixture-sni-http]'
+        expect_absent "$soundcheck_log" 'docker run ' ;;
+      sni-no-raw-transport)
+        expect_contains "$soundcheck_stderr" 'MISMATCH [traditional_compatible/sni/sni-edge-uppercase]'
+        expect_absent "$soundcheck_log" 'python3 '
+        expect_absent "$soundcheck_log" 'docker run ' ;;
       sni-accepted)
         expect_contains "$soundcheck_stderr" 'Traditional Kong unexpectedly accepted wildcard route SNI' ;;
       sni-unrelated-rejection)
         expect_contains "$soundcheck_stderr" 'Traditional SNI rejection had an unexpected reason' ;;
+      sni-oracle-target-omitted|sni-oracle-flavor-wrong|sni-oracle-version-wrong)
+        expect_contains "$soundcheck_stderr" 'Model oracle failed [traditional' ;;
     esac
   fi
   printf '[ok] harness SNI mutation: %s\n' "$soundcheck_case"

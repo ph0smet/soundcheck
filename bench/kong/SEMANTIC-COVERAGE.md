@@ -126,11 +126,12 @@ the independent target evidence.
   dot-segment and slash combinations, not arbitrary URI bytes or malformed
   transport paths. The pinned target tuples were fixed from Kong source before
   comparison with the Soundcheck normalizer.
-- Wildcard route SNI is an unsupported shared-profile boundary: traditional
-  3.9.3 rejects the config, while seven compatible-only target observations
-  exercise its wildcard transform. The latter are whole-config Unknown checks,
-  not conservative/exact modeled agreement. A compatible-only proof profile is
-  still unimplemented. Stream criteria remain source-only.
+- Wildcard route SNI remains an unsupported shared-v11 boundary: traditional
+  3.9.3 rejects the config. The compatible SNI matrix now measures the separate
+  schema-3 target profile, so its exact rows are not credited to v11. Shared
+  v11 also fails closed on malformed exact route SNIs rejected by the pinned
+  schema; the target-profile plan records source and parser observations.
+  Stream criteria remain source-only.
 - Admin-port recognition is limited to the declared default-port heuristic, not
   discovery of arbitrary deployed Admin APIs. Several unresolved relationship
   forms have local fail-closed checks without a live boundary matrix.

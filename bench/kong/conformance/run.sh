@@ -213,7 +213,18 @@ run_flavor() {
     fi
 
     local response actual_status actual_route actual_service actual_upstream actual_decision expected model actual
-    if ! response="$(curl "${curl_args[@]}" "$request_url")"; then
+    # curl canonicalizes URL hostnames before TLS. These authored cases
+    # need the exact SNI bytes, including case and a final dot, so the raw TLS
+    # transport sends them without URL normalization.
+    if [[ "$matrix" == sni && "$scheme" == https &&
+          ( "$name" == wild-sni-*-uppercase || "$name" == wild-sni-*-final-dot ||
+            "$name" == sni-edge-uppercase || "$name" == sni-edge-final-dot ) ]]; then
+      if ! response="$(python3 "$SCRIPT_DIR/raw_sni_request.py" \
+                         "$tls_port" "$method" "$path" "$host_value" "$sni")"; then
+        echo "Raw SNI request failed [$flavor/$matrix/$name]" >&2
+        return 1
+      fi
+    elif ! response="$(curl "${curl_args[@]}" "$request_url")"; then
       echo "Request failed [$flavor/$matrix/$name] $scheme $method $path" >&2
       return 1
     fi
@@ -238,7 +249,9 @@ run_flavor() {
     fi
     expected="${expected_decision}"$'\t'"${expected_route}"$'\t'"${expected_service}"
     actual="${actual_decision}"$'\t'"${actual_route}"$'\t'"${actual_service}"
-    if ! model="$("$ORACLE" "${oracle_args[@]}")"; then
+    if ! model="$(SOUNDCHECK_KONG_ORACLE_TARGET_VERSION="$KONG_TARGET_VERSION" \
+                    SOUNDCHECK_KONG_ORACLE_ROUTER_FLAVOR="$flavor" \
+                    "$ORACLE" "${oracle_args[@]}")"; then
       echo "Model oracle failed [$flavor/$matrix/$name]" >&2
       return 1
     fi

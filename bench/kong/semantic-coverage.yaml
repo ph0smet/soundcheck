@@ -483,17 +483,10 @@ features:
     lowering: [connectors/kong/fragment.ml, connectors/kong/assurance.ml]
     approximation: reject
     regressions: [test/sni_routing_t.ml, test/kong_assurance_t.ml]
-    evidence: boundary-samples
-    probes:
-      - {matrix: sni, name: wild-sni-suffix-subdomain, class: unsupported, flavors: [traditional_compatible]}
-      - {matrix: sni, name: wild-sni-suffix-deep, class: unsupported, flavors: [traditional_compatible]}
-      - {matrix: sni, name: wild-sni-suffix-apex, class: unsupported, flavors: [traditional_compatible]}
-      - {matrix: sni, name: wild-sni-suffix-lookalike, class: unsupported, flavors: [traditional_compatible]}
-      - {matrix: sni, name: wild-sni-prefix-subdomain, class: unsupported, flavors: [traditional_compatible]}
-      - {matrix: sni, name: wild-sni-prefix-negative, class: unsupported, flavors: [traditional_compatible]}
-      - {matrix: sni, name: wild-sni-http-bypass, class: unsupported, flavors: [traditional_compatible]}
+    evidence: source-only
+    probes: []
     controls: [sni-routing-boundary]
-    gaps: ['Traditional config-parse rejection is checked separately by the pinned harness, not counted as a decision probe. Compatible-only wildcard samples establish finite target behavior but no shared-profile model agreement or future profile guarantee.']
+    gaps: ['Traditional config-parse rejection is checked separately by the pinned harness. Compatible-only wildcard rows now exercise the distinct schema-3 target profile and cannot count as shared-v11 Unknown probes. The legacy fail-closed behavior has local regressions.']
   - code: invalid-sni-schema
     class: unsupported
     rule: The shared profile rejects malformed exact route SNIs that the pinned traditional route schema cannot load.
