@@ -1,0 +1,79 @@
+{
+  "api_versions": [
+    "rbac.authorization.k8s.io/v1"
+  ],
+  "files": {
+    "bench/kubernetes-rbac/workflows/rendered/chart/Chart.yaml": "49da13c18a8cb671ed8eda2f88104ede36a05cf4fb3184c819dc8651506612c2",
+    "bench/kubernetes-rbac/workflows/rendered/chart/templates/bindings.yaml": "0318bdc273a40cd65e7e89270cb71682ecdaa27335ddcb6696badc7a5b70a4dc",
+    "bench/kubernetes-rbac/workflows/rendered/chart/templates/clusterrole.yaml": "83a0ff3cd9162c8ad7e76cdf88e6107b2b8feef956da0d51ffd27bd87fcd5187",
+    "bench/kubernetes-rbac/workflows/rendered/chart/templates/configmap.yaml": "7c61b49af64a39f2ccf9430c1f6815e9b109fd697a279d512334089d0132cf01",
+    "bench/kubernetes-rbac/workflows/rendered/chart/templates/serviceaccount.yaml": "bf851cae9acd482792d1d5f4be03488f68cc389f2ecd9b1e6595dbbd80c34490",
+    "bench/kubernetes-rbac/workflows/rendered/chart/values-scoped.yaml": "d5807ca87f99036d7037beba6c970dd4f70b188084806aacee4cdcd56dfe5e63",
+    "bench/kubernetes-rbac/workflows/rendered/chart/values.schema.json": "1c4d1559dfdc90e3bed8089072130b093e3c8612eda9da9ae555fcdbb8ba3803",
+    "bench/kubernetes-rbac/workflows/rendered/chart/values.yaml": "c9a1d402414d44b8faedbfc8cd0c0a2cb79b0918ec2457ce8c7c31314943145b",
+    "bench/kubernetes-rbac/workflows/rendered/inventory/helm-baseline-plan.json": "8cb9fbb361c6f231d7488c241cb1cd34560b152315e5358fde287b74b0dc4332",
+    "bench/kubernetes-rbac/workflows/rendered/inventory/helm-baseline.json": "fc938183e5c3da522a5bb3e4f9eeb49c6cd65ff5bf9891d90c9375b1a25fec2e",
+    "bench/kubernetes-rbac/workflows/rendered/inventory/helm-scoped-plan.json": "2bb7c4606fbffc2c5da0aa1e54ab2c296c06b885980819dbdc37306777e6b2b8",
+    "bench/kubernetes-rbac/workflows/rendered/inventory/helm-scoped.json": "e3a0c7047f56c8cca82fc4cf374e340b4478244e88ca849d8381d1043769d1a8",
+    "bench/kubernetes-rbac/workflows/rendered/inventory/kustomize-valid-plan.json": "81683a37e045a796d733ea96de8c9c050a082067be11944cfad1d2ce71efa29c",
+    "bench/kubernetes-rbac/workflows/rendered/inventory/kustomize-valid.json": "e7d3f1ada79d2a56aef00beca3e559dce83fc0100fde597219cc63880ad99c9e",
+    "bench/kubernetes-rbac/workflows/rendered/kustomize/base/helm-baseline.yaml": "4a5c195a98fdcfcb7f22783655f013413c479f68a40bb205173bd45b683072d0",
+    "bench/kubernetes-rbac/workflows/rendered/kustomize/base/kustomization.yaml": "0f99c66fdcca96aa0c9cc68263e21c53bdaffd4ad35006174132c75a6774cd87",
+    "bench/kubernetes-rbac/workflows/rendered/kustomize/leftover/global-binding.yaml": "88b7b29ec96970b35267e28ebb929fe0c1be5bb0be1a3a5f42d693362b41e566",
+    "bench/kubernetes-rbac/workflows/rendered/kustomize/leftover/kustomization.yaml": "7409ef69ddfad5237f7728257f6fd01acb8a2d2e7dd0f417d7ba118aa306242b",
+    "bench/kubernetes-rbac/workflows/rendered/kustomize/loss/drop-team-b.yaml": "7dfde5b1bc41b1cfc7136511957cc9ec45275cf99edd3d16f2ee15fa8f8347fb",
+    "bench/kubernetes-rbac/workflows/rendered/kustomize/loss/kustomization.yaml": "9c2f795babaadf6bfa156c8267ffbfaff50380e6b80a87139c3791fc512c3201",
+    "bench/kubernetes-rbac/workflows/rendered/kustomize/unresolved/kustomization.yaml": "f8b266cb74dcab7505fe6743d298984b41e5274f5b29380d73488feb65d8d97f",
+    "bench/kubernetes-rbac/workflows/rendered/kustomize/unresolved/missing-reference.yaml": "e95c17c4390cbf9d405914cf2a0746bb95508946593865205ee994b6c5e6f472",
+    "bench/kubernetes-rbac/workflows/rendered/kustomize/unsupported/future-rbac-version.yaml": "5fbd92685162c4a8ce2387f83772a96797ffed42e1823b8ed9e382be71b96936",
+    "bench/kubernetes-rbac/workflows/rendered/kustomize/unsupported/kustomization.yaml": "0b6ee66995673be61efa3205ad8528e27ec4341130e64f85b497cb83b731484c",
+    "bench/kubernetes-rbac/workflows/rendered/kustomize/valid/drop-global-binding.yaml": "542c005ef68038eecee91c94de650e0e06492c79d393bda3fe1f26eff46312f0",
+    "bench/kubernetes-rbac/workflows/rendered/kustomize/valid/kustomization.yaml": "e44f7d1873d40d9d625491f439d18f81b82c87793237aa810d33c304a0f7cdb0",
+    "bench/kubernetes-rbac/workflows/rendered/kustomize/valid/narrow-role.yaml": "1aeeb33f8f317393d53323fcaaa7dfa005b2a1e31527b5ef8d68a2d32f45a551",
+    "bench/kubernetes-rbac/workflows/rendered/kustomize/valid/scoped-bindings.yaml": "49f2ce5295019a0c46ad604867c6f6347459d80ecb84467af3c0e283ce58b7d7",
+    "bench/kubernetes-rbac/workflows/rendered/prepared/helm-baseline.json": "5f82826b06dee0bfa4a35c6f614151529b7680bd4a81e77b79f8140e526de86c",
+    "bench/kubernetes-rbac/workflows/rendered/prepared/helm-scoped.json": "3e799ce49e0401e2924c6ff62d86c00ecac297afdb57c9f4577ad6d343443ba7",
+    "bench/kubernetes-rbac/workflows/rendered/prepared/kustomize-valid.json": "0dae2758e9f2fa31f4eeb47805a28ab56b157447bc10582e26c09748ed550838",
+    "bench/kubernetes-rbac/workflows/rendered/receipts/helm-baseline-inventory.json": "d2e2097ed11d450b88a01e9d36a958a780e00a620fb5187b7c2f4e03b8a3e964",
+    "bench/kubernetes-rbac/workflows/rendered/receipts/helm-baseline-prepare.json": "4aad98f6fc61c50e5838324a10fcba3cd865e7ee5d31e7a0cb0934e0a4a904a7",
+    "bench/kubernetes-rbac/workflows/rendered/receipts/helm-scoped-inventory.json": "bcdc805f66b76eb94b095744ee799d5cadd592a4c16fad43325b3dbe67ee1cc4",
+    "bench/kubernetes-rbac/workflows/rendered/receipts/helm-scoped-prepare.json": "c7042cd09e111c4aa16a104ef65b3a5e840c7b13e7c3618afb893613a3055abf",
+    "bench/kubernetes-rbac/workflows/rendered/receipts/kustomize-valid-inventory.json": "33eb25e53e981f5dfcf96119840460108c7151d94dd31dcb2f36b4977c83630c",
+    "bench/kubernetes-rbac/workflows/rendered/receipts/kustomize-valid-prepare.json": "fed8d7a6e4da7f34eefec2a0bc7bf5cb6e33bb65eeedff94f8ec82985fcee677",
+    "bench/kubernetes-rbac/workflows/rendered/rendered/helm-scoped.yaml": "ae48288b01ac5be172be6f7bfa6e0b067b0f1ad0887b26eebfd61e7c8b16f438",
+    "bench/kubernetes-rbac/workflows/rendered/rendered/kustomize-leftover.yaml": "8bbd5dea04d37d1743df323005726c19a57502c629e7dcddb6c18c9bf385f1bd",
+    "bench/kubernetes-rbac/workflows/rendered/rendered/kustomize-loss.yaml": "f6a01442c70b15e966481b2fc6200f9754337ae04e5d27eec5f843072420591c",
+    "bench/kubernetes-rbac/workflows/rendered/rendered/kustomize-unresolved.yaml": "e25e9759721ab09fd24251da420b9024a48940568e50ddf50641944756ad5c45",
+    "bench/kubernetes-rbac/workflows/rendered/rendered/kustomize-unsupported.yaml": "fdf49b57092be791736b8f108f7a849b52a2ef181ab7d4b1e207a757d3cff55b",
+    "bench/kubernetes-rbac/workflows/rendered/rendered/kustomize-valid.yaml": "d7ecf9609d8ff154c819065f90fcc6558f2672b2633cd5c09e56a7ca98552195",
+    "bench/kubernetes-rbac/workflows/rendered/supplemental-group-leak.yaml": "6a4d814f5993edf29a08821af3f9c6b55f62ddaf5d83e1b6ec11ab7fb4c721e9",
+    "bench/kubernetes-rbac/workflows/rendered/supplemental-operator-loss.yaml": "1077f580818a713db982d9f110e13aa5b3a3e5b9b254ade13ad31ff014f85da3",
+    "bench/kubernetes-rbac/workflows/rendered/supplemental.yaml": "467d690083ae5ef2d8d8e4aff8640b130c046b7fc1b645c1f15047f1fc84d0b2"
+  },
+  "frozen_contract_sha256": "680bc1b5da797c50b196c8e32c96598eb3d8c255b436065465e92bcd1f50ade2",
+  "helm_archives": {
+    "darwin-arm64": {
+      "sha256": "89aec43ce07b06239f1bba4a6507236bb48ae487bc5065a8e254d3ce58a16997",
+      "url": "https://get.helm.sh/helm-v3.17.3-darwin-arm64.tar.gz"
+    },
+    "linux-amd64": {
+      "sha256": "ee88b3c851ae6466a3de507f7be73fe94d54cbf2987cbaa3d1a3832ea331f2cd",
+      "url": "https://get.helm.sh/helm-v3.17.3-linux-amd64.tar.gz"
+    }
+  },
+  "helm_chart_dependencies": [],
+  "helm_version": "v3.17.3+ge4da497",
+  "kind": "offline-rendered-rbac-workflow-pins",
+  "kube_version": "1.34.0",
+  "kubectl_commit": "8adc0f041b8e7ad1d30e29cc59c6ae7a15e19828",
+  "kubectl_linux_amd64": {
+    "sha256": "5de4e9f2266738fd112b721265a0c1cd7f4e5208b670f811861f699474a100a3",
+    "url": "https://dl.k8s.io/release/v1.33.1/bin/linux/amd64/kubectl"
+  },
+  "kubectl_version": "v1.33.1",
+  "kustomize_version": "v5.6.0",
+  "namespace": "platform",
+  "release": "rbac-review",
+  "schema_version": 1,
+  "target_model": "kubernetes-rbac-v1.34-scoped-read-write-v3"
+}

@@ -1,0 +1,25 @@
+# Explicit policy outside the chart. It is selected in each complete inventory.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: status-reader
+  namespace: ops
+rules:
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    resourceNames: ["status"]
+    verbs: ["get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: status-reader
+  namespace: ops
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: status-reader
+subjects:
+  - kind: Group
+    apiGroup: rbac.authorization.k8s.io
+    name: operators

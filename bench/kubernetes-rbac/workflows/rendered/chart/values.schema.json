@@ -1,0 +1,16 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["mode", "targetNamespaces"],
+  "properties": {
+    "mode": {"type": "string", "enum": ["global", "scoped"]},
+    "targetNamespaces": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "uniqueItems": true,
+      "items": {"type": "string", "enum": ["team-a", "team-b"]}
+    }
+  }
+}

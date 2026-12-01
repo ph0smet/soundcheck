@@ -1,0 +1,11 @@
+# Negative control: the operator's unrelated binding was removed.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: status-reader
+  namespace: ops
+rules:
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    resourceNames: ["status"]
+    verbs: ["get"]
