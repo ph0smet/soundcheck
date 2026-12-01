@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "kind": "kubernetes-rbac-inventory",
+  "sources": [
+    {
+      "id": "rendered-chart",
+      "path": "../prepared/helm-scoped.json",
+      "sha256": "3e799ce49e0401e2924c6ff62d86c00ecac297afdb57c9f4577ad6d343443ba7",
+      "format": "json",
+      "source_type": "supplied",
+      "source_version": "helm-v3.17.3-rbac-review-0.1.0"
+    },
+    {
+      "id": "outside-chart",
+      "path": "../supplemental.yaml",
+      "sha256": "467d690083ae5ef2d8d8e4aff8640b130c046b7fc1b645c1f15047f1fc84d0b2",
+      "format": "yaml",
+      "source_type": "supplied",
+      "source_version": "reviewed-synthetic-ops-v1"
+    }
+  ]
+}

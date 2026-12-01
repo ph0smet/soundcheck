@@ -1,0 +1,5 @@
+# Candidate: settings-only ConfigMap get in the two reviewed namespaces.
+mode: scoped
+targetNamespaces:
+  - team-a
+  - team-b

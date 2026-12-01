@@ -1,0 +1,13 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: unresolved-reference
+  namespace: ops
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: missing-review-role
+subjects:
+  - kind: User
+    apiGroup: rbac.authorization.k8s.io
+    name: operator

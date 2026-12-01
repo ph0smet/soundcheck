@@ -215,6 +215,12 @@ legacy preparation command and its schema-1 receipts are unchanged. Verification
 comparison, MCP and CI still consume normalized JSON snapshots; these preparation
 options do not change frozen contracts or the authorization model.
 
+The [pinned Helm and Kustomize review workflow](../bench/kubernetes-rbac/workflows/rendered/README.md)
+reproduces rendered bytes, preparation and inventory receipts, frozen identity
+review, repair comparison and negative controls. Its chart alone is not a
+complete inventory. A trusted CI template is planned for a later commit after
+the fixed baseline snapshot is available for approved-base comparison.
+
 ## Assemble an explicit inventory
 
 An application manifest can reference roles supplied elsewhere, such as a
