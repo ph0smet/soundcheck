@@ -32,11 +32,13 @@ type assessment = {
 }
 
 val profile : profile
-val assess : Ast.config -> assessment
+val acl_profile : profile
+val selected_profile : acl:bool -> profile
+val assess : ?acl:bool -> Ast.config -> assessment
 val string_of_status : status -> string
 
-val profile_json : unit -> string
+val profile_json : ?acl:bool -> unit -> string
 (** Stable machine-readable description of [profile]. *)
 
-val profile_human : unit -> string
+val profile_human : ?acl:bool -> unit -> string
 (** Human-readable description of [profile]. *)

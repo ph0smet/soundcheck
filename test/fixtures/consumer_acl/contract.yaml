@@ -1,0 +1,15 @@
+schema_version: 2
+kind: consumer-acl-access
+scope:
+  path_prefix: /inventory
+  method: GET
+identities:
+  complete: true
+  consumers:
+    - username: alice
+      groups: [readers]
+    - username: bob
+      groups: [guests]
+allowed_consumers: [alice]
+assumptions:
+  credential_identity: externally-enforced

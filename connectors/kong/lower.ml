@@ -100,7 +100,9 @@ let is_specialized_rate_limit_plugin name =
 let is_rate_limit_plugin name =
   is_general_rate_limit_plugin name || is_specialized_rate_limit_plugin name
 
-let is_known_plugin = Plugin_support.known
+(* The v1 fragment rejects ACL before lowering. The v2 frozen ACL property
+   checks its complete identity and plugin boundary before using this guard. *)
+let is_known_plugin name = Plugin_support.known name || name = "acl"
 
 let effective_plugins config service route =
   config.Ast.global_plugins @ service.Ast.plugins @ route.Ast.plugins
@@ -358,6 +360,20 @@ let ip_restriction_condition config (service : Ast.service) (route : Ast.route) 
   in
   match conds with [] -> Ir.True | cs -> Ir.And cs
 
+let acl_condition config (service : Ast.service) (route : Ast.route) : Ir.condition =
+  match effective_plugin config "acl" service route with
+  | None -> Ir.True
+  | Some acl ->
+    let allowed_consumers =
+      List.filter_map
+        (fun (consumer : Ast.consumer) ->
+          if List.exists (fun group -> List.mem group acl.allow) consumer.groups
+          then Some (Ir.Principal_is consumer.username)
+          else None)
+        config.consumers
+    in
+    Ir.Or allowed_consumers
+
 let guard_condition config (service : Ast.service) (route : Ast.route) : Ir.condition =
   if List.exists (fun (plugin : Ast.plugin) -> not (is_known_plugin plugin.name))
        (effective_plugins config service route)
@@ -376,7 +392,8 @@ let guard_condition config (service : Ast.service) (route : Ast.route) : Ir.cond
   in
   match
     List.filter (fun c -> c <> Ir.True)
-      [ protocol; auth; ip_restriction_condition config service route; termination ]
+      [ protocol; auth; acl_condition config service route;
+        ip_restriction_condition config service route; termination ]
   with
   | [] -> Ir.True
   | [ c ] -> c

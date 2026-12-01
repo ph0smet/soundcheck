@@ -45,7 +45,7 @@ printf '%s\n' \
   'fixture-conservative-deny|http|GET|/fixture-conservative-deny|-|-|anonymous|-|deny|fixture-route|fixture-service|401|conservative|both|-' \
   'fixture-unsupported|http|GET|/fixture-unsupported|-|-|anonymous|-|allow|fixture-route|fixture-service|200|unsupported|both|-' \
   > "$soundcheck_test_repo/bench/kong/conformance/probes.tsv"
-for soundcheck_matrix in auth paths mixed reducer category hosts sni boundaries ip termination oss-auth; do
+for soundcheck_matrix in auth paths mixed reducer category hosts sni acl acl-inverted acl-missing acl-scope boundaries ip termination oss-auth; do
   cp "$soundcheck_source_dir/kong.yaml" "$soundcheck_test_repo/bench/kong/conformance/$soundcheck_matrix.yaml"
   if [[ "$soundcheck_matrix" == ip || "$soundcheck_matrix" == termination ]]; then
     sed 's/|-$/|10.1.2.3/' "$soundcheck_test_repo/bench/kong/conformance/probes.tsv" \
@@ -125,11 +125,11 @@ for soundcheck_case in collision startup readiness timeout malformed-response ma
     expect_line "$soundcheck_log" "docker rm --force $soundcheck_first_id"
     expect_absent "$soundcheck_log" 'docker rm --force soundcheck-kong-conformance-'
     if [[ "$soundcheck_case" == success ]]; then
-      for soundcheck_id in {2..24}; do
+      for soundcheck_id in {2..32}; do
         expect_line "$soundcheck_log" "docker rm --force $(printf '%064d' "$soundcheck_id")"
       done
-      [[ "$(grep -c '^docker rm ' "$soundcheck_log")" -eq 24 ]] || \
-        fail 'success did not clean up exactly twenty-four owned containers'
+      [[ "$(grep -c '^docker rm ' "$soundcheck_log")" -eq 32 ]] || \
+        fail 'success did not clean up exactly thirty-two owned containers'
       expect_absent "$soundcheck_stderr" 'Kong container diagnostics'
     else
       [[ "$(grep -c '^docker rm ' "$soundcheck_log")" -eq 1 ]] || \
@@ -170,16 +170,16 @@ for soundcheck_case in collision startup readiness timeout malformed-response ma
       expect_contains "$soundcheck_stderr" 'Model oracle failed [traditional/routing/fixture-routing]'
       ;;
     success)
-      [[ "$(grep -c '^ok \[traditional/' "$soundcheck_stdout")" -eq 74 ]] || \
-        fail 'traditional flavor did not complete all 74 fixture checks'
-      [[ "$(grep -c '^ok \[traditional_compatible/' "$soundcheck_stdout")" -eq 73 ]] || \
-        fail 'traditional_compatible flavor did not complete all 73 fixture probes'
+      [[ "$(grep -c '^ok \[traditional/' "$soundcheck_stdout")" -eq 98 ]] || \
+        fail 'traditional flavor did not complete all 98 fixture checks'
+      [[ "$(grep -c '^ok \[traditional_compatible/' "$soundcheck_stdout")" -eq 97 ]] || \
+        fail 'traditional_compatible flavor did not complete all 97 fixture probes'
       expect_contains "$soundcheck_log" 'authenticated http GET /fixture-authenticated 127.0.0.1  0.0.0.0 fixture-key:valid x-region:us'
       expect_contains "$soundcheck_log" 'anonymous http GET /fixture-anonymous 127.0.0.1 '
       expect_contains "$soundcheck_log" 'anonymous http GET /fixture-source 127.0.0.1  10.1.2.3'
       expect_contains "$soundcheck_log" 'docker run --rm --env KONG_DATABASE=off --env KONG_ROUTER_FLAVOR=traditional'
       expect_contains "$soundcheck_stdout" 'ok [traditional/sni/invalid-config] wildcard route SNI rejected'
-      expect_contains "$soundcheck_stdout" 'Kong conformance checks passed (matrix: all; exact=74 conservative=48 unsupported-boundary=24)'
+      expect_contains "$soundcheck_stdout" 'Kong conformance checks passed (matrix: all; exact=98 conservative=64 unsupported-boundary=32)'
       ;;
   esac
   if [[ "$soundcheck_case" != success ]]; then

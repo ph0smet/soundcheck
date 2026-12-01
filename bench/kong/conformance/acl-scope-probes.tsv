@@ -1,0 +1,9 @@
+# name|scheme|method|path|host|sni|principal|headers|decision|route|service|status|model-class|flavors|source-ip
+acl-global-bob|http|GET|/scope-global|-|-|consumer:bob|global-key:soundcheck-acl-bob-key|allow|acl-global|acl-global-service|200|exact|both|-
+acl-global-alice|http|GET|/scope-global|-|-|consumer:alice|global-key:soundcheck-acl-alice-key|deny|acl-global|acl-global-service|403|exact|both|-
+acl-service-alice|http|GET|/scope-service|-|-|consumer:alice|service-key:soundcheck-acl-alice-key|allow|acl-service|acl-scoped-service|200|exact|both|-
+acl-service-bob|http|GET|/scope-service|-|-|consumer:bob|service-key:soundcheck-acl-bob-key|deny|acl-service|acl-scoped-service|403|exact|both|-
+acl-service-global-key-ignored|http|GET|/scope-service|-|-|anonymous|global-key:soundcheck-acl-alice-key|deny|acl-service|acl-scoped-service|401|exact|both|-
+acl-route-bob|http|GET|/scope-route|-|-|consumer:bob|route-key:soundcheck-acl-bob-key|allow|acl-route|acl-scoped-service|200|exact|both|-
+acl-route-alice|http|GET|/scope-route|-|-|consumer:alice|route-key:soundcheck-acl-alice-key|deny|acl-route|acl-scoped-service|403|exact|both|-
+acl-route-service-key-ignored|http|GET|/scope-route|-|-|anonymous|service-key:soundcheck-acl-bob-key|deny|acl-route|acl-scoped-service|401|exact|both|-

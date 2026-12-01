@@ -80,6 +80,29 @@ let profile =
         feature "non-string-plugin-reference" "non-string root plugin references are not resolved";
         feature "non-string-route-service-reference" "non-string top-level route service references are not resolved" ] }
 
+let acl_profile =
+  { profile with
+    id = "kong-consumer-acl-http-v12";
+    version = 12;
+    modeled = List.filter
+      (fun (feature : feature) ->
+        not (List.mem feature.code [ "known-auth-plugins"; "auth-preflight-bypass" ]))
+      profile.modeled @
+      [ feature "consumer-acl-allow"
+          "complete frozen Consumer/group map with effective Key Auth and ACL allow selection" ];
+    conservative = List.filter
+      (fun (feature : feature) -> feature.code <> "auth-anonymous-fallback")
+      profile.conservative;
+    unsupported = profile.unsupported @
+      [ feature "consumer-acl-boundary"
+          "incomplete identities, unsupported ACL options, or plugin interactions fail closed";
+        feature "auth-preflight-bypass"
+          "Key Auth preflight bypass is excluded from named Consumer/ACL proofs";
+        feature "auth-anonymous-fallback"
+          "Key Auth anonymous fallback is excluded from named Consumer/ACL proofs" ] }
+
+let selected_profile ~acl = if acl then acl_profile else profile
+
 let string_of_status = function
   | Within_profile -> "within_profile"
   | Conservative -> "conservative"
@@ -87,13 +110,13 @@ let string_of_status = function
 
 let finding ?service ?route code detail = { code; service; route; detail }
 
-let plugin_findings ?service ?route plugins =
+let plugin_findings ?(acl = false) ?service ?route plugins =
   List.concat_map
     (fun (plugin : Ast.plugin) ->
       if not (Plugin_support.active_http plugin) then []
       else
       let known =
-        Plugin_support.known plugin.name
+        Plugin_support.known plugin.name || (acl && plugin.name = "acl")
       in
       let unknown =
         if known then []
@@ -151,7 +174,7 @@ let plugin_findings ?service ?route plugins =
       @ specialized_rate_limit @ rate_limit_runtime)
     plugins
 
-let route_findings ?service (route : Ast.route) =
+let route_findings ?(acl = false) ?service (route : Ast.route) =
   let location code detail = finding ?service ~route:route.name code detail in
   let routing =
     (if
@@ -201,9 +224,9 @@ let route_findings ?service (route : Ast.route) =
       route.paths
   in
   routing @ regex
-  @ plugin_findings ?service ~route:route.name route.plugins
+  @ plugin_findings ~acl ?service ~route:route.name route.plugins
 
-let assess (config : Ast.config) =
+let assess ?(acl = false) (config : Ast.config) =
   (* A cheap over-approximation only for assurance labels; actual overlap is
      queried separately by comparison/shadowing. Disjoint literal prefixes or
      disjoint method sets cannot compete. Other uncertain pairs stay visible. *)
@@ -222,7 +245,7 @@ let assess (config : Ast.config) =
   in
   let policy = Lower.to_policy config in
   let uncertain_order =
-    Result.is_ok (Fragment.check config)
+    Result.is_ok (Fragment.check ~allow_acl:acl config)
     && List.exists (fun (a : Soundcheck_core.Ir.rule) ->
       List.exists (fun (b : Soundcheck_core.Ir.rule) ->
         a.id <> b.id
@@ -242,11 +265,11 @@ let assess (config : Ast.config) =
             Some (finding "nested-plugin-reference"
               (Printf.sprintf "nested plugin %S has unresolved explicit relationships" plugin.name))
           else None))
-    @ plugin_findings config.global_plugins
+    @ plugin_findings ~acl config.global_plugins
     @ List.concat_map
         (fun (scoped : Ast.scoped_plugin) ->
           let plugin_semantics =
-            plugin_findings ?service:scoped.service ?route:scoped.route
+            plugin_findings ~acl ?service:scoped.service ?route:scoped.route
               [ scoped.plugin ]
           in
           let unsupported =
@@ -279,11 +302,11 @@ let assess (config : Ast.config) =
       |> List.filter (fun (top : Ast.top_level_route) ->
              top.service = None && not top.unsupported_reference)
       |> List.concat_map (fun (top : Ast.top_level_route) ->
-             route_findings top.route))
+             route_findings ~acl top.route))
     @ List.concat_map
       (fun (service : Ast.service) ->
-        plugin_findings ~service:service.name service.plugins
-        @ List.concat_map (route_findings ~service:service.name) service.routes)
+        plugin_findings ~acl ~service:service.name service.plugins
+        @ List.concat_map (route_findings ~acl ~service:service.name) service.routes)
       config.services
     @ (if uncertain_order then
          [ finding "shared-route-order"
@@ -329,7 +352,8 @@ let features_json features =
   |> String.concat ","
   |> Printf.sprintf "[%s]"
 
-let profile_json () =
+let profile_json ?(acl = false) () =
+  let profile = selected_profile ~acl in
   Printf.sprintf
     "{\"schema_version\":1,\"id\":%s,\"connector\":%s,\"version\":%d,\"target\":%s,\"modeled\":%s,\"conservative\":%s,\"unsupported\":%s}"
     (json_string profile.id) (json_string profile.connector) profile.version
@@ -345,7 +369,8 @@ let human_features title features =
   in
   Printf.sprintf "%s:\n%s" title rows
 
-let profile_human () =
+let profile_human ?(acl = false) () =
+  let profile = selected_profile ~acl in
   String.concat "\n"
     [ Printf.sprintf "KONG ASSURANCE PROFILE  %s" profile.id;
       Printf.sprintf "Connector: %s" profile.connector;

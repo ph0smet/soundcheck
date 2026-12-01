@@ -1,0 +1,7 @@
+# name|scheme|method|path|host|sni|principal|headers|decision|route|service|status|model-class|flavors|source-ip
+# Expected tuples are fixed from pinned Key Auth priority 1250, ACL priority
+# 950, and ACL Consumer-group allow semantics before model comparison.
+acl-alice-valid|http|GET|/inventory|-|-|consumer:alice|api-key:soundcheck-acl-alice-key|allow|acl-inventory|acl-inventory-service|200|exact|both|-
+acl-bob-valid|http|GET|/inventory|-|-|consumer:bob|api-key:soundcheck-acl-bob-key|deny|acl-inventory|acl-inventory-service|403|exact|both|-
+acl-missing-key|http|GET|/inventory|-|-|anonymous|-|deny|acl-inventory|acl-inventory-service|401|exact|both|-
+acl-invalid-key|http|GET|/inventory|-|-|anonymous|api-key:invalid-synthetic-key|deny|acl-inventory|acl-inventory-service|401|exact|both|-

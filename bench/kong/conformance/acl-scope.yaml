@@ -1,0 +1,37 @@
+_format_version: "3.0"
+_transform: true
+consumers:
+  - username: alice
+    keyauth_credentials: [{key: soundcheck-acl-alice-key}]
+    acls: [{group: readers}]
+  - username: bob
+    keyauth_credentials: [{key: soundcheck-acl-bob-key}]
+    acls: [{group: guests}]
+plugins:
+  - name: key-auth
+    config: {key_names: [global-key], key_in_query: false}
+  - name: acl
+    config: {allow: [guests]}
+services:
+  - name: acl-global-service
+    url: http://127.0.0.1:8001/status
+    routes:
+      - name: acl-global
+        paths: [/scope-global]
+  - name: acl-scoped-service
+    url: http://127.0.0.1:8001/status
+    plugins:
+      - name: key-auth
+        config: {key_names: [service-key], key_in_query: false}
+      - name: acl
+        config: {allow: [readers]}
+    routes:
+      - name: acl-service
+        paths: [/scope-service]
+      - name: acl-route
+        paths: [/scope-route]
+        plugins:
+          - name: key-auth
+            config: {key_names: [route-key], key_in_query: false}
+          - name: acl
+            config: {allow: [guests]}

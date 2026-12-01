@@ -56,15 +56,36 @@ let transport_note (model : Solve.model) =
   | scheme, "" -> Printf.sprintf " over %s" scheme
   | scheme, sni -> Printf.sprintf " over %s with SNI %s" scheme sni
 
+let consumer_identity ?(named_consumer = false) (cfg : Ast.config) (m : Solve.model) =
+  if m.is_anon then "anonymous", None, ""
+  else if not named_consumer then "authenticated", None, ""
+  else
+    match m.principal_name with
+    | None -> "authenticated", None,
+        " The solver did not return a named Consumer; credential identity is externally enforced."
+    | Some name ->
+      let groups =
+        match List.find_opt
+                (fun (consumer : Ast.consumer) -> consumer.username = name)
+                cfg.consumers with
+        | Some consumer -> consumer.groups
+        | None -> []
+      in
+      let group_text = if groups = [] then "no frozen groups" else String.concat ", " groups in
+      "consumer:" ^ name, Some groups,
+      Printf.sprintf
+        " Frozen Consumer groups: %s. Credential validation and binding are externally enforced."
+        group_text
+
 (* Structured lift: the abstract SMT model rendered into a core
    [Report.counterexample], carrying Kong's route/service vocabulary so the JSON
    contract (and every adapter over it) is actionable in the user's own terms.
    [reach_via] selects the eligible rule and [missing] explains the property, so
    the same lift serves different properties (auth vs rate-limiting). *)
 let counterexample ?(reach_via = fun _ -> true) ?(missing = modeled_allowance)
-    ?(show_source = false) (cfg : Ast.config) (m : Solve.model) :
+    ?(show_source = false) ?(named_consumer = false) (cfg : Ast.config) (m : Solve.model) :
     Report.counterexample =
-  let principal = if m.is_anon then "anonymous" else "authenticated" in
+  let principal, identity_groups, identity_note = consumer_identity ~named_consumer cfg m in
   (* [show_source] adds the address to the human note only, for properties whose
      whole point is WHERE the request came from. It must not touch [principal]:
      that is a structured field with its own vocabulary. Naming an address the
@@ -99,12 +120,12 @@ let counterexample ?(reach_via = fun _ -> true) ?(missing = modeled_allowance)
     sni = m.sni;
     source_ip = m.src_ip;
     headers = m.headers;
-    object_request = None; identity_groups = None; granting_rules = [];
+    object_request = None; identity_groups; granting_rules = [];
     note =
       Printf.sprintf
         "Conservative model-level candidate, not a guaranteed target replay: \
-         %s%s request %s %s%s%s may be ALLOWED via %s — %s"
-        origin principal meth m.path transport headers via missing }
+         %s%s request %s %s%s%s may be ALLOWED via %s — %s%s"
+        origin principal meth m.path transport headers via missing identity_note }
 
 (* Human one-liner, kept as the [note] of the structured lift (no duplication). *)
 let lift (cfg : Ast.config) (m : Solve.model) : string =
@@ -114,7 +135,7 @@ let lift (cfg : Ast.config) (m : Solve.model) : string =
    to work. A possible winner with an incomplete match/guard does not establish
    definite allowance, even if its upper-bound guard admits the request. Do not
    conflate that uncertainty with absence of a route. *)
-let functionality_counterexample ?(show_source = false) (cfg : Ast.config)
+let functionality_counterexample ?(show_source = false) ?(named_consumer = false) (cfg : Ast.config)
     (policy : Ir.policy) (m : Solve.model) : Report.counterexample =
   let request = Witness.request_of_model m in
   let rejecting =
@@ -127,7 +148,7 @@ let functionality_counterexample ?(show_source = false) (cfg : Ast.config)
   in
   let route = Option.map (fun (rule : Ir.rule) -> rule.id) rejecting in
   let service = Option.bind route (service_of_route cfg) in
-  let principal = if m.is_anon then "anonymous" else "authenticated" in
+  let principal, identity_groups, identity_note = consumer_identity ~named_consumer cfg m in
   let origin =
     if show_source then Printf.sprintf " from %s" (Cidr.string_of_ip m.src_ip)
     else ""
@@ -161,12 +182,12 @@ let functionality_counterexample ?(show_source = false) (cfg : Ast.config)
     sni = m.sni;
     source_ip = m.src_ip;
     headers = m.headers;
-    object_request = None; identity_groups = None; granting_rules = [];
+    object_request = None; identity_groups; granting_rules = [];
     note =
       Printf.sprintf
         "Conservative model-level candidate, not a guaranteed target replay: \
-         %s request%s %s %s%s%s is NOT DEFINITELY ALLOWED — %s."
-        principal origin meth m.path transport headers reason }
+         %s request%s %s %s%s%s is NOT DEFINITELY ALLOWED — %s.%s"
+        principal origin meth m.path transport headers reason identity_note }
 
 (* Shadowing names two modeled routes: a possible permissive winner and the
    more restrictive route written to handle the same request. Neither possible

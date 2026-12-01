@@ -429,14 +429,29 @@ let observe config targets value (policy : Ir.policy) model =
            value
        | _ -> None) }
 
-let run_comparison ?(z3 = "z3") ?emit_smt ?(when_ = Ir.True)
+let run_comparison ?(z3 = "z3") ?emit_smt ?(acl = false) ?(when_ = Ir.True)
     ?(mode = Security_decision) before_source after_source =
   match parse "before" before_source, parse "after" after_source with
   | Error error, _ | _, Error error -> Error error
   | Ok before_config, Ok after_config ->
-    let profile = Assurance.profile.id in
-    let before_assessment = Assurance.assess before_config in
-    let after_assessment = Assurance.assess after_config in
+    let profile = (Assurance.selected_profile ~acl).id in
+    let before_assessment = Assurance.assess ~acl before_config in
+    let after_assessment = Assurance.assess ~acl after_config in
+    let acl_boundary label config =
+      if not acl || not
+          (List.exists
+             (fun (plugin : Ast.plugin) ->
+               plugin.name = "acl" && Plugin_support.active_http plugin)
+             (Plugin_support.all config))
+      then Ok ()
+      else Result.map_error (fun reason -> label ^ " config: " ^ reason)
+             (Consumer_acl.check config)
+    in
+    let acl_boundaries =
+      match acl_boundary "before" before_config with
+      | Error _ as error -> error
+      | Ok () -> acl_boundary "after" after_config
+    in
     let identities =
       match mode with
       | Security_decision -> Ok (([], []), ([], []))
@@ -457,7 +472,9 @@ let run_comparison ?(z3 = "z3") ?emit_smt ?(when_ = Ir.True)
                   | Ok after_targets ->
                     Ok ((before, before_targets), (after, after_targets))))
     in
-    if not (can_check_exactness before_assessment) then
+    if Result.is_error acl_boundaries then
+      Ok { result = Unknown (Result.get_error acl_boundaries); profile; mode }
+    else if not (can_check_exactness before_assessment) then
       Ok
         { result = Unknown (assessment_reason "before" before_assessment);
           profile;
@@ -667,12 +684,16 @@ let run_repair ?z3 ?emit_smt ?(mode = Security_decision) ~contract before_source
   | Error error -> Error error
   | Ok raw_contract_report ->
     let contract_report = Contract_spec.bind_report contract raw_contract_report in
-    let profile = Assurance.profile.id in
+    let acl = match contract.kind with
+      | Contract_spec.Consumer_acl_access _ -> true
+      | _ -> false
+    in
+    let profile = (Assurance.selected_profile ~acl).id in
     (match contract_report.result with
      | Report.Proved ->
        let outside = Ir.Not (Contract_spec.scope_condition contract) in
        (match
-          run_comparison ?z3 ?emit_smt ~when_:outside ~mode before_source after_source
+          run_comparison ?z3 ?emit_smt ~acl ~when_:outside ~mode before_source after_source
         with
         | Error error -> Error error
         | Ok comparison ->

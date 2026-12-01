@@ -232,6 +232,42 @@ let () =
            (route "paths: [/admin], plugins: [{name: key-auth, enabled: 'false'}]") with
    | Error _ -> ()
    | Ok _ -> failures := "malformed input reached a solver verdict" :: !failures);
+  let acl_config consumers =
+    "services: [{name: api, routes: [{name: inventory, paths: [/inventory], plugins: [{name: key-auth}, {name: acl, config: {allow: [readers]}}]}]}]\n"
+    ^ consumers
+  in
+  (match
+     accept "complete ACL Consumer map"
+       (acl_config
+          "consumers: [{username: bob, acls: [{group: guests}], keyauth_credentials: [{key: bob-key}]}, {username: alice, acls: [{group: readers}, {group: staff}], keyauth_credentials: [{key: alice-key}]}]")
+   with
+   | Some { consumers = [ alice; bob ]; consumer_boundary = None; _ }
+     when alice.username = "alice" && alice.groups = [ "readers"; "staff" ]
+          && alice.keyauth_credential_count = 1
+          && bob.username = "bob" && bob.groups = [ "guests" ]
+          && bob.keyauth_credential_count = 1 -> ()
+   | None -> ()
+   | Some _ -> failures := "ACL Consumer map lost exact identities or groups" :: !failures);
+  List.iter
+    (fun (label, consumers) ->
+      match accept label (acl_config consumers) with
+      | Some { consumer_boundary = Some _; _ } | None -> ()
+      | Some _ -> failures := (label ^ ": unsupported Consumer mapping became complete") :: !failures)
+    [ ("duplicate ACL Consumer", "consumers: [{username: alice}, {username: alice}]");
+      ("duplicate Key Auth key", "consumers: [{username: alice, keyauth_credentials: [{key: same}]}, {username: bob, keyauth_credentials: [{key: same}]}]");
+      ("duplicate ACL group", "consumers: [{username: alice, acls: [{group: readers}, {group: readers}]}]");
+      ("unmodeled Consumer field", "consumers: [{username: alice, custom_id: external}]");
+      ("missing complete Consumer list", "consumers: []");
+      ("malformed ACL group", "consumers: [{username: alice, acls: [{group: false}]}]") ];
+  (match accept "unmodeled Consumer Groups"
+           (acl_config "consumers: [{username: alice}]\nconsumer_groups: [{name: readers}]") with
+   | Some { consumer_boundary = Some _; _ } | None -> ()
+   | Some _ -> failures := "Consumer Groups were silently accepted in ACL map" :: !failures);
+  (match accept "legacy non-ACL Consumer boundary"
+           "consumers: [{username: alice, custom_id: external, acls: wrong-shape}]" with
+   | Some { consumers = []; consumer_boundary = None; _ } -> ()
+   | None -> ()
+   | Some _ -> failures := "non-ACL Consumer semantics changed" :: !failures);
   if !failures <> [] then begin
     List.iter prerr_endline (List.rev !failures);
     failwith (Printf.sprintf "%d parser checks failed" (List.length !failures))
