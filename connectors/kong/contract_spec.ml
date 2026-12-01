@@ -385,8 +385,32 @@ let parse_value value =
        parse_schema3_unique_value fields
      | _ -> parse_unique_value value)
 
+(* The shared YAML converter represents numbers as floats. Inspect the raw
+   schema-3 scalar as well, so a near-3 decimal cannot round into version 3. *)
+let exact_schema3_version_scalar source =
+  let schema_version_key (key : Yaml.yaml) =
+    match key with
+    | `Scalar { value = "schema_version"; _ } -> true
+    | _ -> false
+  in
+  let plain_three (value : Yaml.yaml) =
+    match value with
+    | `Scalar { style = `Plain; value = "3"; _ } -> true
+    | _ -> false
+  in
+  match Yaml.yaml_of_string source with
+  | Ok (`O { m_members; _ }) ->
+    List.exists
+      (fun (key, value) -> schema_version_key key && plain_three value)
+      m_members
+  | Ok _ | Error _ -> false
+
 let parse_string source =
   match Parse.yaml_value ~where:"contract" source with
+  | Ok (`O fields)
+    when List.assoc_opt "schema_version" fields = Some (`Float 3.0)
+         && not (exact_schema3_version_scalar source) ->
+    Error "contract.schema_version must be the plain integer 3"
   | Ok value -> parse_value value
   | Error _ as error -> error
 

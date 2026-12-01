@@ -129,6 +129,19 @@ assumptions: {credential_identity: externally-enforced}
         [ "schema_version: 1"; "kind: authenticated-access";
           "scope: {path_prefix: /sni-edge}";
           "target: {edition: oss, version: '3.9.3', router_flavor: traditional}" ] ];
+  List.iter
+    (fun scalar ->
+      expect_contract_error "schema-3 version token must be exact"
+        (Printf.sprintf
+           "schema_version: %s\nkind: authenticated-access\nscope: {path_prefix: /sni-edge}\ntarget: {edition: oss, version: '3.9.3', router_flavor: traditional}\n"
+           scalar))
+    [ "3.0"; "3e0"; "03"; "0x3"; "3.0000000000000001" ];
+  let legacy_float_version =
+    parse_contract
+      "schema_version: 1.0\nkind: authenticated-access\nscope: {path_prefix: /sni-edge}\n"
+  in
+  check "legacy numeric schema spelling stays accepted"
+    (legacy_float_version.schema_version = 1 && legacy_float_version.target = None);
 
   let scoped_sni =
     parse_contract

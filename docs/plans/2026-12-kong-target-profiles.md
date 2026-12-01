@@ -40,7 +40,9 @@ criterion in the candidate config.
 1. Add a strict schema-3 frozen `target` object with exact `edition: oss`,
    `version: 3.9.3|3.9.5`, and
    `router_flavor: traditional|traditional_compatible`. Reject unknown fields,
-   versions, flavors and editions. Include the normalized target in the frozen
+   versions, flavors and editions. The schema-3 version token is the plain
+   integer `3`; alternate numeric spellings fail closed before float rounding.
+   Include the normalized target in the frozen
    identity and evidence profile. Candidate config cannot select or override
    it through CLI, MCP or CI. The approved schema-2 Consumer/ACL kind may opt
    into schema 3 with the same complete identity map and a distinct target ACL
