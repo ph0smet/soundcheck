@@ -47,13 +47,15 @@ let usage () =
      usage: soundcheck rbac change BEFORE.json AFTER.json --contract CHANGE.json [--format human|json|github] [--evidence-dir NEW_DIRECTORY]\n\
      usage: soundcheck rbac sequence BEFORE.json AFTER.json --contract SEQUENCE.json [--format human|json|github] [--evidence-dir NEW_DIRECTORY]\n\
     \  Verify versioned static RBAC access requirements, or verify a repair and preserve other decisions.\n\
-     usage: soundcheck profile kong|kubernetes-rbac|kubernetes-rbac-policy-change[-v2]|kubernetes-rbac-policy-sequence[-v2] [--format human|json]\n\
+     usage: soundcheck network-policy verify SNAPSHOT.json --contract CONTRACT.json [--format human|json] [--evidence-dir NEW_DIRECTORY]\n\
+     usage: soundcheck profile kong|kubernetes-network-policy|kubernetes-rbac|kubernetes-rbac-policy-change[-v2]|kubernetes-rbac-policy-sequence[-v2] [--format human|json]\n\
     \  Kong accepts --profile-version 11|12 (default 11).\n\
     \  RBAC also accepts --contract-version 1|2|3|4|5|6|7|8|9|10 (default 1).\n\
     \  Print the versioned connector assurance profile and exit.\n\
      \n\
      usage: soundcheck mcp [--connector kong] [--contract CONTRACT.yaml]\n\
      usage: soundcheck mcp --connector kubernetes-rbac --contract CONTRACT.json [--baseline SNAPSHOT.json]\n\
+     usage: soundcheck mcp --connector kubernetes-network-policy --contract CONTRACT.json\n\
     \  With --contract, the MCP verify tool accepts config only and keeps the\n\
     \  human-confirmed specification immutable for the server lifetime.";
   exit 2
@@ -303,7 +305,7 @@ let run_verify file rest =
 let run_mcp rest =
   let rec options connector contract baseline = function
     | [] -> Option.value ~default:"kong" connector,contract,baseline
-    | "--connector" :: ("kong"|"kubernetes-rbac" as value) :: tail when connector=None ->
+    | "--connector" :: ("kong"|"kubernetes-rbac"|"kubernetes-network-policy" as value) :: tail when connector=None ->
       options (Some value) contract baseline tail
     | "--contract" :: value :: tail when contract=None && value<>"" && not (String.starts_with ~prefix:"--" value) ->
       options connector (Some value) baseline tail
@@ -343,6 +345,15 @@ let run_mcp rest =
          | Error reason -> prerr_endline reason;exit 2
          | Ok server -> Soundcheck_mcp.Rbac_server.run server)
     with Sys_error reason -> prerr_endline reason;exit 1)
+  | "kubernetes-network-policy",Some path,None ->
+    (match Network_policy.read path with
+     | Error reason -> prerr_endline reason;exit 1
+     | Ok source ->
+       (match Soundcheck_kubernetes_network_policy.Contract_spec.of_string source with
+        | Error reason -> prerr_endline ("contract error: " ^ reason);exit 2
+        | Ok contract ->
+          Soundcheck_mcp.Network_policy_server.create ~contract
+          |> Soundcheck_mcp.Network_policy_server.run))
   | _ -> usage ()
 
 let run_compare before_file after_file rest =
@@ -445,9 +456,9 @@ let run_profile connector rest =
       options format (Some (int_of_string value)) rest
     | _ -> usage () in
   let format,version = options None None rest in
-  if not (List.mem connector ["kong";"kubernetes-rbac";"kubernetes-rbac-policy-change";
+  if not (List.mem connector ["kong";"kubernetes-network-policy";"kubernetes-rbac";"kubernetes-rbac-policy-change";
       "kubernetes-rbac-policy-change-v2";"kubernetes-rbac-policy-sequence";"kubernetes-rbac-policy-sequence-v2"]) then begin
-    Printf.eprintf "unknown connector %S (expected kong|kubernetes-rbac|kubernetes-rbac-policy-change[-v2]|kubernetes-rbac-policy-sequence[-v2])\n" connector;
+    Printf.eprintf "unknown connector %S (expected kong|kubernetes-network-policy|kubernetes-rbac|kubernetes-rbac-policy-change[-v2]|kubernetes-rbac-policy-sequence[-v2])\n" connector;
     exit 2
   end;
   let rendered =
@@ -463,6 +474,8 @@ let run_profile connector rest =
     | "kubernetes-rbac-policy-sequence",Json -> Soundcheck_kubernetes_rbac.Policy_sequence.profile_json
     | "kubernetes-rbac",Human -> Soundcheck_kubernetes_rbac.Assurance.profile_human ~version ()
     | "kubernetes-rbac",Json -> Soundcheck_kubernetes_rbac.Assurance.profile_json ~version ()
+    | "kubernetes-network-policy",Human -> Soundcheck_kubernetes_network_policy.Assurance.profile_human
+    | "kubernetes-network-policy",Json -> Soundcheck_kubernetes_network_policy.Assurance.profile_json ()
     | "kong",Human -> Assurance.profile_human ~acl:(version = 12) ()
     | "kong",Json -> Assurance.profile_json ~acl:(version = 12) ()
     | _ -> usage ()
@@ -472,6 +485,7 @@ let run_profile connector rest =
 let () =
   match Array.to_list Sys.argv with
   | _ :: "rbac" :: rest -> Rbac.run rest
+  | _ :: "network-policy" :: rest -> Network_policy.run rest
   | _ :: "verify" :: file :: rest -> run_verify file rest
   | _ :: "compare" :: before_file :: after_file :: rest ->
     run_compare before_file after_file rest

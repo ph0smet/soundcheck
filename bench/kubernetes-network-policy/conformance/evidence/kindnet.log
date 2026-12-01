@@ -1,0 +1,499 @@
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:33:39.817084       1 main.go:390] probe TCP address soundcheck-netpol-control-plane:6443
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:33:39.910051       1 main.go:109] connected to apiserver: https://soundcheck-netpol-control-plane:6443
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:33:39.910227       1 main.go:139] hostIP = 172.18.0.4
+[pod/kindnet-2xwwv/kindnet-cni] podIP = 172.18.0.4
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:33:39.910314       1 main.go:148] setting mtu 65535 for CNI 
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:33:39.910325       1 main.go:178] kindnetd IP family: "ipv4"
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:33:39.910331       1 main.go:182] noMask IPv4 subnets: [10.244.0.0/16]
+[pod/kindnet-2xwwv/kindnet-cni] time="2026-12-01T07:33:39Z" level=info msg="Created plugin 10-kube-network-policies (kindnetd, handles RunPodSandbox,RemovePodSandbox)"
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:33:39.916962       1 controller.go:377] "Starting controller" name="kube-network-policies"
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:33:39.916978       1 controller.go:381] "Waiting for informer caches to sync"
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:33:39.916984       1 shared_informer.go:350] "Waiting for caches to sync" controller="kube-network-policies"
+[pod/kindnet-2xwwv/kindnet-cni] time="2026-12-01T07:33:39Z" level=info msg="Registering plugin 10-kube-network-policies..."
+[pod/kindnet-2xwwv/kindnet-cni] time="2026-12-01T07:33:39Z" level=info msg="Configuring plugin 10-kube-network-policies for runtime containerd/v2.1.3..."
+[pod/kindnet-2xwwv/kindnet-cni] time="2026-12-01T07:33:39Z" level=info msg="Started plugin 10-kube-network-policies..."
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:33:40.010313       1 nri.go:56] Synchronized state with the runtime (2 pods, 2 containers)...
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:33:40.107889       1 shared_informer.go:357] "Caches are synced" controller="kube-network-policies"
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:33:40.107913       1 metrics.go:72] Registering metrics
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:33:40.107952       1 controller.go:711] "Syncing nftables rules"
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:33:49.918093       1 main.go:297] Handling node with IPs: map[172.18.0.2:{}]
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:33:49.918172       1 main.go:324] Node soundcheck-netpol-control-plane has CIDR [10.244.0.0/24] 
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:33:49.918310       1 routes.go:62] Adding route {Ifindex: 0 Dst: 10.244.0.0/24 Src: <nil> Gw: 172.18.0.2 Flags: [] Table: 0 Realm: 0} 
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:33:49.918374       1 main.go:297] Handling node with IPs: map[172.18.0.4:{}]
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:33:49.918397       1 main.go:301] handling current node
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:33:49.921156       1 main.go:297] Handling node with IPs: map[172.18.0.3:{}]
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:33:49.921168       1 main.go:324] Node soundcheck-netpol-worker2 has CIDR [10.244.2.0/24] 
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:33:49.921210       1 routes.go:62] Adding route {Ifindex: 0 Dst: 10.244.2.0/24 Src: <nil> Gw: 172.18.0.3 Flags: [] Table: 0 Realm: 0} 
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:33:59.921877       1 main.go:297] Handling node with IPs: map[172.18.0.3:{}]
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:33:59.921973       1 main.go:324] Node soundcheck-netpol-worker2 has CIDR [10.244.2.0/24] 
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:33:59.922484       1 main.go:297] Handling node with IPs: map[172.18.0.2:{}]
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:33:59.922511       1 main.go:324] Node soundcheck-netpol-control-plane has CIDR [10.244.0.0/24] 
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:33:59.922765       1 main.go:297] Handling node with IPs: map[172.18.0.4:{}]
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:33:59.922785       1 main.go:301] handling current node
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:34:09.918221       1 main.go:297] Handling node with IPs: map[172.18.0.2:{}]
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:34:09.918322       1 main.go:324] Node soundcheck-netpol-control-plane has CIDR [10.244.0.0/24] 
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:34:09.918746       1 main.go:297] Handling node with IPs: map[172.18.0.4:{}]
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:34:09.918786       1 main.go:301] handling current node
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:34:09.918808       1 main.go:297] Handling node with IPs: map[172.18.0.3:{}]
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:34:09.918814       1 main.go:324] Node soundcheck-netpol-worker2 has CIDR [10.244.2.0/24] 
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:34:19.917873       1 main.go:297] Handling node with IPs: map[172.18.0.2:{}]
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:34:19.917981       1 main.go:324] Node soundcheck-netpol-control-plane has CIDR [10.244.0.0/24] 
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:34:19.918471       1 main.go:297] Handling node with IPs: map[172.18.0.4:{}]
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:34:19.918529       1 main.go:301] handling current node
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:34:19.918570       1 main.go:297] Handling node with IPs: map[172.18.0.3:{}]
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:34:19.918581       1 main.go:324] Node soundcheck-netpol-worker2 has CIDR [10.244.2.0/24] 
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:34:29.917410       1 main.go:297] Handling node with IPs: map[172.18.0.2:{}]
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:34:29.917482       1 main.go:324] Node soundcheck-netpol-control-plane has CIDR [10.244.0.0/24] 
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:34:29.917622       1 main.go:297] Handling node with IPs: map[172.18.0.4:{}]
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:34:29.917643       1 main.go:301] handling current node
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:34:29.917656       1 main.go:297] Handling node with IPs: map[172.18.0.3:{}]
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:34:29.917661       1 main.go:324] Node soundcheck-netpol-worker2 has CIDR [10.244.2.0/24] 
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:34:39.918641       1 main.go:297] Handling node with IPs: map[172.18.0.3:{}]
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:34:39.918726       1 main.go:324] Node soundcheck-netpol-worker2 has CIDR [10.244.2.0/24] 
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:34:39.919207       1 main.go:297] Handling node with IPs: map[172.18.0.2:{}]
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:34:39.919236       1 main.go:324] Node soundcheck-netpol-control-plane has CIDR [10.244.0.0/24] 
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:34:39.919653       1 main.go:297] Handling node with IPs: map[172.18.0.4:{}]
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:34:39.919851       1 main.go:301] handling current node
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:34:49.916741       1 main.go:297] Handling node with IPs: map[172.18.0.2:{}]
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:34:49.916786       1 main.go:324] Node soundcheck-netpol-control-plane has CIDR [10.244.0.0/24] 
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:34:49.917021       1 main.go:297] Handling node with IPs: map[172.18.0.4:{}]
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:34:49.917052       1 main.go:301] handling current node
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:34:49.917071       1 main.go:297] Handling node with IPs: map[172.18.0.3:{}]
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:34:49.917077       1 main.go:324] Node soundcheck-netpol-worker2 has CIDR [10.244.2.0/24] 
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:34:59.916852       1 main.go:297] Handling node with IPs: map[172.18.0.2:{}]
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:34:59.916980       1 main.go:324] Node soundcheck-netpol-control-plane has CIDR [10.244.0.0/24] 
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:34:59.917245       1 main.go:297] Handling node with IPs: map[172.18.0.4:{}]
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:34:59.917285       1 main.go:301] handling current node
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:34:59.917309       1 main.go:297] Handling node with IPs: map[172.18.0.3:{}]
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:34:59.917327       1 main.go:324] Node soundcheck-netpol-worker2 has CIDR [10.244.2.0/24] 
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:35:09.917017       1 main.go:297] Handling node with IPs: map[172.18.0.2:{}]
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:35:09.917082       1 main.go:324] Node soundcheck-netpol-control-plane has CIDR [10.244.0.0/24] 
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:35:09.917487       1 main.go:297] Handling node with IPs: map[172.18.0.4:{}]
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:35:09.917515       1 main.go:301] handling current node
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:35:09.917531       1 main.go:297] Handling node with IPs: map[172.18.0.3:{}]
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:35:09.917539       1 main.go:324] Node soundcheck-netpol-worker2 has CIDR [10.244.2.0/24] 
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:35:19.918407       1 main.go:297] Handling node with IPs: map[172.18.0.3:{}]
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:35:19.918482       1 main.go:324] Node soundcheck-netpol-worker2 has CIDR [10.244.2.0/24] 
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:35:19.918981       1 main.go:297] Handling node with IPs: map[172.18.0.2:{}]
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:35:19.919014       1 main.go:324] Node soundcheck-netpol-control-plane has CIDR [10.244.0.0/24] 
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:35:19.919240       1 main.go:297] Handling node with IPs: map[172.18.0.4:{}]
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:35:19.919268       1 main.go:301] handling current node
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:35:28.397070       1 controller.go:711] "Syncing nftables rules"
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:35:29.921175       1 main.go:297] Handling node with IPs: map[172.18.0.2:{}]
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:35:29.921284       1 main.go:324] Node soundcheck-netpol-control-plane has CIDR [10.244.0.0/24] 
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:35:29.921689       1 main.go:297] Handling node with IPs: map[172.18.0.4:{}]
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:35:29.921718       1 main.go:301] handling current node
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:35:29.921739       1 main.go:297] Handling node with IPs: map[172.18.0.3:{}]
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:35:29.921746       1 main.go:324] Node soundcheck-netpol-worker2 has CIDR [10.244.2.0/24] 
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:35:39.916845       1 main.go:297] Handling node with IPs: map[172.18.0.3:{}]
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:35:39.917098       1 main.go:324] Node soundcheck-netpol-worker2 has CIDR [10.244.2.0/24] 
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:35:39.917796       1 main.go:297] Handling node with IPs: map[172.18.0.2:{}]
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:35:39.917852       1 main.go:324] Node soundcheck-netpol-control-plane has CIDR [10.244.0.0/24] 
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:35:39.918216       1 main.go:297] Handling node with IPs: map[172.18.0.4:{}]
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:35:39.918251       1 main.go:301] handling current node
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:35:49.928819       1 main.go:297] Handling node with IPs: map[172.18.0.2:{}]
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:35:49.928924       1 main.go:324] Node soundcheck-netpol-control-plane has CIDR [10.244.0.0/24] 
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:35:49.929471       1 main.go:297] Handling node with IPs: map[172.18.0.4:{}]
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:35:49.929501       1 main.go:301] handling current node
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:35:49.929534       1 main.go:297] Handling node with IPs: map[172.18.0.3:{}]
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:35:49.929547       1 main.go:324] Node soundcheck-netpol-worker2 has CIDR [10.244.2.0/24] 
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:35:55.084878       1 controller.go:711] "Syncing nftables rules"
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:35:59.922891       1 main.go:297] Handling node with IPs: map[172.18.0.2:{}]
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:35:59.923033       1 main.go:324] Node soundcheck-netpol-control-plane has CIDR [10.244.0.0/24] 
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:35:59.923650       1 main.go:297] Handling node with IPs: map[172.18.0.4:{}]
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:35:59.923749       1 main.go:301] handling current node
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:35:59.923784       1 main.go:297] Handling node with IPs: map[172.18.0.3:{}]
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:35:59.923797       1 main.go:324] Node soundcheck-netpol-worker2 has CIDR [10.244.2.0/24] 
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:36:09.919329       1 main.go:297] Handling node with IPs: map[172.18.0.2:{}]
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:36:09.919417       1 main.go:324] Node soundcheck-netpol-control-plane has CIDR [10.244.0.0/24] 
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:36:09.919894       1 main.go:297] Handling node with IPs: map[172.18.0.4:{}]
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:36:09.919983       1 main.go:301] handling current node
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:36:09.920011       1 main.go:297] Handling node with IPs: map[172.18.0.3:{}]
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:36:09.920023       1 main.go:324] Node soundcheck-netpol-worker2 has CIDR [10.244.2.0/24] 
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:36:19.925365       1 main.go:297] Handling node with IPs: map[172.18.0.2:{}]
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:36:19.925449       1 main.go:324] Node soundcheck-netpol-control-plane has CIDR [10.244.0.0/24] 
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:36:19.926048       1 main.go:297] Handling node with IPs: map[172.18.0.4:{}]
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:36:19.926308       1 main.go:301] handling current node
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:36:19.926340       1 main.go:297] Handling node with IPs: map[172.18.0.3:{}]
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:36:19.926352       1 main.go:324] Node soundcheck-netpol-worker2 has CIDR [10.244.2.0/24] 
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:36:29.916253       1 main.go:297] Handling node with IPs: map[172.18.0.3:{}]
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:36:29.916366       1 main.go:324] Node soundcheck-netpol-worker2 has CIDR [10.244.2.0/24] 
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:36:29.916882       1 main.go:297] Handling node with IPs: map[172.18.0.2:{}]
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:36:29.917036       1 main.go:324] Node soundcheck-netpol-control-plane has CIDR [10.244.0.0/24] 
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:36:29.917235       1 main.go:297] Handling node with IPs: map[172.18.0.4:{}]
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:36:29.917328       1 main.go:301] handling current node
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:36:39.919490       1 main.go:297] Handling node with IPs: map[172.18.0.2:{}]
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:36:39.919725       1 main.go:324] Node soundcheck-netpol-control-plane has CIDR [10.244.0.0/24] 
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:36:39.920522       1 main.go:297] Handling node with IPs: map[172.18.0.4:{}]
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:36:39.920572       1 main.go:301] handling current node
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:36:39.920627       1 main.go:297] Handling node with IPs: map[172.18.0.3:{}]
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:36:39.920643       1 main.go:324] Node soundcheck-netpol-worker2 has CIDR [10.244.2.0/24] 
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:36:49.918159       1 main.go:297] Handling node with IPs: map[172.18.0.2:{}]
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:36:49.918230       1 main.go:324] Node soundcheck-netpol-control-plane has CIDR [10.244.0.0/24] 
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:36:49.918627       1 main.go:297] Handling node with IPs: map[172.18.0.4:{}]
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:36:49.918669       1 main.go:301] handling current node
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:36:49.918690       1 main.go:297] Handling node with IPs: map[172.18.0.3:{}]
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:36:49.918699       1 main.go:324] Node soundcheck-netpol-worker2 has CIDR [10.244.2.0/24] 
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:36:58.972185       1 controller.go:711] "Syncing nftables rules"
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:36:59.920553       1 main.go:297] Handling node with IPs: map[172.18.0.3:{}]
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:36:59.920746       1 main.go:324] Node soundcheck-netpol-worker2 has CIDR [10.244.2.0/24] 
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:36:59.921438       1 main.go:297] Handling node with IPs: map[172.18.0.2:{}]
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:36:59.921488       1 main.go:324] Node soundcheck-netpol-control-plane has CIDR [10.244.0.0/24] 
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:36:59.921820       1 main.go:297] Handling node with IPs: map[172.18.0.4:{}]
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:36:59.921859       1 main.go:301] handling current node
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:37:09.919367       1 main.go:297] Handling node with IPs: map[172.18.0.4:{}]
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:37:09.919420       1 main.go:301] handling current node
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:37:09.919442       1 main.go:297] Handling node with IPs: map[172.18.0.3:{}]
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:37:09.919452       1 main.go:324] Node soundcheck-netpol-worker2 has CIDR [10.244.2.0/24] 
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:37:09.919756       1 main.go:297] Handling node with IPs: map[172.18.0.2:{}]
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:37:09.919844       1 main.go:324] Node soundcheck-netpol-control-plane has CIDR [10.244.0.0/24] 
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:37:19.916556       1 main.go:297] Handling node with IPs: map[172.18.0.2:{}]
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:37:19.916719       1 main.go:324] Node soundcheck-netpol-control-plane has CIDR [10.244.0.0/24] 
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:37:19.917289       1 main.go:297] Handling node with IPs: map[172.18.0.4:{}]
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:37:19.917341       1 main.go:301] handling current node
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:37:19.917368       1 main.go:297] Handling node with IPs: map[172.18.0.3:{}]
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:37:19.917378       1 main.go:324] Node soundcheck-netpol-worker2 has CIDR [10.244.2.0/24] 
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:37:29.916928       1 main.go:297] Handling node with IPs: map[172.18.0.2:{}]
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:37:29.917074       1 main.go:324] Node soundcheck-netpol-control-plane has CIDR [10.244.0.0/24] 
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:37:29.917623       1 main.go:297] Handling node with IPs: map[172.18.0.4:{}]
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:37:29.917881       1 main.go:301] handling current node
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:37:29.917918       1 main.go:297] Handling node with IPs: map[172.18.0.3:{}]
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:37:29.917935       1 main.go:324] Node soundcheck-netpol-worker2 has CIDR [10.244.2.0/24] 
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:37:39.915885       1 main.go:297] Handling node with IPs: map[172.18.0.2:{}]
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:37:39.915927       1 main.go:324] Node soundcheck-netpol-control-plane has CIDR [10.244.0.0/24] 
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:37:39.916653       1 main.go:297] Handling node with IPs: map[172.18.0.4:{}]
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:37:39.916685       1 main.go:301] handling current node
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:37:39.916695       1 main.go:297] Handling node with IPs: map[172.18.0.3:{}]
+[pod/kindnet-2xwwv/kindnet-cni] I1201 07:37:39.916699       1 main.go:324] Node soundcheck-netpol-worker2 has CIDR [10.244.2.0/24] 
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:33:34.804540       1 main.go:390] probe TCP address soundcheck-netpol-control-plane:6443
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:33:34.806528       1 main.go:109] connected to apiserver: https://soundcheck-netpol-control-plane:6443
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:33:34.902200       1 main.go:139] hostIP = 172.18.0.2
+[pod/kindnet-hpkqg/kindnet-cni] podIP = 172.18.0.2
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:33:34.902994       1 main.go:148] setting mtu 65535 for CNI 
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:33:34.903043       1 main.go:178] kindnetd IP family: "ipv4"
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:33:34.903085       1 main.go:182] noMask IPv4 subnets: [10.244.0.0/16]
+[pod/kindnet-hpkqg/kindnet-cni] time="2026-12-01T07:33:35Z" level=info msg="Created plugin 10-kube-network-policies (kindnetd, handles RunPodSandbox,RemovePodSandbox)"
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:33:35.104596       1 controller.go:377] "Starting controller" name="kube-network-policies"
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:33:35.104622       1 controller.go:381] "Waiting for informer caches to sync"
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:33:35.104645       1 shared_informer.go:350] "Waiting for caches to sync" controller="kube-network-policies"
+[pod/kindnet-hpkqg/kindnet-cni] time="2026-12-01T07:33:35Z" level=info msg="Registering plugin 10-kube-network-policies..."
+[pod/kindnet-hpkqg/kindnet-cni] time="2026-12-01T07:33:35Z" level=info msg="Configuring plugin 10-kube-network-policies for runtime containerd/v2.1.3..."
+[pod/kindnet-hpkqg/kindnet-cni] time="2026-12-01T07:33:35Z" level=info msg="Started plugin 10-kube-network-policies..."
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:33:35.501323       1 shared_informer.go:357] "Caches are synced" controller="kube-network-policies"
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:33:35.501451       1 metrics.go:72] Registering metrics
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:33:35.501521       1 controller.go:711] "Syncing nftables rules"
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:33:35.501646       1 nri.go:56] Synchronized state with the runtime (6 pods, 6 containers)...
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:33:45.104906       1 main.go:297] Handling node with IPs: map[172.18.0.2:{}]
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:33:45.104953       1 main.go:301] handling current node
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:33:45.107129       1 main.go:297] Handling node with IPs: map[172.18.0.4:{}]
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:33:45.107140       1 main.go:324] Node soundcheck-netpol-worker has CIDR [10.244.1.0/24] 
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:33:45.107269       1 routes.go:62] Adding route {Ifindex: 0 Dst: 10.244.1.0/24 Src: <nil> Gw: 172.18.0.4 Flags: [] Table: 0 Realm: 0} 
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:33:45.107340       1 main.go:297] Handling node with IPs: map[172.18.0.3:{}]
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:33:45.107347       1 main.go:324] Node soundcheck-netpol-worker2 has CIDR [10.244.2.0/24] 
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:33:45.107396       1 routes.go:62] Adding route {Ifindex: 0 Dst: 10.244.2.0/24 Src: <nil> Gw: 172.18.0.3 Flags: [] Table: 0 Realm: 0} 
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:33:55.103154       1 main.go:297] Handling node with IPs: map[172.18.0.2:{}]
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:33:55.103236       1 main.go:301] handling current node
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:33:55.103278       1 main.go:297] Handling node with IPs: map[172.18.0.4:{}]
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:33:55.103285       1 main.go:324] Node soundcheck-netpol-worker has CIDR [10.244.1.0/24] 
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:33:55.104089       1 main.go:297] Handling node with IPs: map[172.18.0.3:{}]
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:33:55.104134       1 main.go:324] Node soundcheck-netpol-worker2 has CIDR [10.244.2.0/24] 
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:34:05.108012       1 main.go:297] Handling node with IPs: map[172.18.0.2:{}]
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:34:05.108122       1 main.go:301] handling current node
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:34:05.108159       1 main.go:297] Handling node with IPs: map[172.18.0.4:{}]
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:34:05.108174       1 main.go:324] Node soundcheck-netpol-worker has CIDR [10.244.1.0/24] 
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:34:05.108660       1 main.go:297] Handling node with IPs: map[172.18.0.3:{}]
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:34:05.108703       1 main.go:324] Node soundcheck-netpol-worker2 has CIDR [10.244.2.0/24] 
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:34:15.111587       1 main.go:297] Handling node with IPs: map[172.18.0.2:{}]
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:34:15.111685       1 main.go:301] handling current node
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:34:15.111728       1 main.go:297] Handling node with IPs: map[172.18.0.4:{}]
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:34:15.111742       1 main.go:324] Node soundcheck-netpol-worker has CIDR [10.244.1.0/24] 
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:34:15.112352       1 main.go:297] Handling node with IPs: map[172.18.0.3:{}]
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:34:15.112426       1 main.go:324] Node soundcheck-netpol-worker2 has CIDR [10.244.2.0/24] 
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:34:25.109732       1 main.go:297] Handling node with IPs: map[172.18.0.2:{}]
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:34:25.109990       1 main.go:301] handling current node
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:34:25.110129       1 main.go:297] Handling node with IPs: map[172.18.0.4:{}]
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:34:25.110150       1 main.go:324] Node soundcheck-netpol-worker has CIDR [10.244.1.0/24] 
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:34:25.110909       1 main.go:297] Handling node with IPs: map[172.18.0.3:{}]
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:34:25.110968       1 main.go:324] Node soundcheck-netpol-worker2 has CIDR [10.244.2.0/24] 
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:34:35.110001       1 main.go:297] Handling node with IPs: map[172.18.0.2:{}]
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:34:35.110237       1 main.go:301] handling current node
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:34:35.110328       1 main.go:297] Handling node with IPs: map[172.18.0.4:{}]
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:34:35.110360       1 main.go:324] Node soundcheck-netpol-worker has CIDR [10.244.1.0/24] 
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:34:35.111242       1 main.go:297] Handling node with IPs: map[172.18.0.3:{}]
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:34:35.111305       1 main.go:324] Node soundcheck-netpol-worker2 has CIDR [10.244.2.0/24] 
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:34:45.105994       1 main.go:297] Handling node with IPs: map[172.18.0.4:{}]
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:34:45.106047       1 main.go:324] Node soundcheck-netpol-worker has CIDR [10.244.1.0/24] 
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:34:45.107209       1 main.go:297] Handling node with IPs: map[172.18.0.3:{}]
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:34:45.107381       1 main.go:324] Node soundcheck-netpol-worker2 has CIDR [10.244.2.0/24] 
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:34:45.107621       1 main.go:297] Handling node with IPs: map[172.18.0.2:{}]
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:34:45.107644       1 main.go:301] handling current node
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:34:55.106078       1 main.go:297] Handling node with IPs: map[172.18.0.2:{}]
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:34:55.106187       1 main.go:301] handling current node
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:34:55.106224       1 main.go:297] Handling node with IPs: map[172.18.0.4:{}]
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:34:55.106243       1 main.go:324] Node soundcheck-netpol-worker has CIDR [10.244.1.0/24] 
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:34:55.106998       1 main.go:297] Handling node with IPs: map[172.18.0.3:{}]
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:34:55.107049       1 main.go:324] Node soundcheck-netpol-worker2 has CIDR [10.244.2.0/24] 
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:35:05.106188       1 main.go:297] Handling node with IPs: map[172.18.0.2:{}]
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:35:05.106307       1 main.go:301] handling current node
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:35:05.106350       1 main.go:297] Handling node with IPs: map[172.18.0.4:{}]
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:35:05.106367       1 main.go:324] Node soundcheck-netpol-worker has CIDR [10.244.1.0/24] 
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:35:05.107121       1 main.go:297] Handling node with IPs: map[172.18.0.3:{}]
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:35:05.107253       1 main.go:324] Node soundcheck-netpol-worker2 has CIDR [10.244.2.0/24] 
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:35:15.110978       1 main.go:297] Handling node with IPs: map[172.18.0.2:{}]
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:35:15.111067       1 main.go:301] handling current node
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:35:15.111106       1 main.go:297] Handling node with IPs: map[172.18.0.4:{}]
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:35:15.111128       1 main.go:324] Node soundcheck-netpol-worker has CIDR [10.244.1.0/24] 
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:35:15.111777       1 main.go:297] Handling node with IPs: map[172.18.0.3:{}]
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:35:15.111828       1 main.go:324] Node soundcheck-netpol-worker2 has CIDR [10.244.2.0/24] 
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:35:25.107756       1 main.go:297] Handling node with IPs: map[172.18.0.2:{}]
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:35:25.107842       1 main.go:301] handling current node
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:35:25.107888       1 main.go:297] Handling node with IPs: map[172.18.0.4:{}]
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:35:25.107910       1 main.go:324] Node soundcheck-netpol-worker has CIDR [10.244.1.0/24] 
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:35:25.108648       1 main.go:297] Handling node with IPs: map[172.18.0.3:{}]
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:35:25.108694       1 main.go:324] Node soundcheck-netpol-worker2 has CIDR [10.244.2.0/24] 
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:35:35.105286       1 main.go:297] Handling node with IPs: map[172.18.0.2:{}]
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:35:35.105593       1 main.go:301] handling current node
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:35:35.105678       1 main.go:297] Handling node with IPs: map[172.18.0.4:{}]
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:35:35.105692       1 main.go:324] Node soundcheck-netpol-worker has CIDR [10.244.1.0/24] 
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:35:35.106327       1 main.go:297] Handling node with IPs: map[172.18.0.3:{}]
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:35:35.106351       1 main.go:324] Node soundcheck-netpol-worker2 has CIDR [10.244.2.0/24] 
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:35:45.102501       1 main.go:297] Handling node with IPs: map[172.18.0.3:{}]
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:35:45.102613       1 main.go:324] Node soundcheck-netpol-worker2 has CIDR [10.244.2.0/24] 
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:35:45.104052       1 main.go:297] Handling node with IPs: map[172.18.0.2:{}]
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:35:45.104454       1 main.go:301] handling current node
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:35:45.104484       1 main.go:297] Handling node with IPs: map[172.18.0.4:{}]
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:35:45.104495       1 main.go:324] Node soundcheck-netpol-worker has CIDR [10.244.1.0/24] 
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:35:55.104295       1 main.go:297] Handling node with IPs: map[172.18.0.2:{}]
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:35:55.104325       1 main.go:301] handling current node
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:35:55.104346       1 main.go:297] Handling node with IPs: map[172.18.0.4:{}]
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:35:55.104352       1 main.go:324] Node soundcheck-netpol-worker has CIDR [10.244.1.0/24] 
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:35:55.104604       1 main.go:297] Handling node with IPs: map[172.18.0.3:{}]
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:35:55.104621       1 main.go:324] Node soundcheck-netpol-worker2 has CIDR [10.244.2.0/24] 
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:36:05.111335       1 main.go:297] Handling node with IPs: map[172.18.0.3:{}]
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:36:05.111428       1 main.go:324] Node soundcheck-netpol-worker2 has CIDR [10.244.2.0/24] 
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:36:05.112023       1 main.go:297] Handling node with IPs: map[172.18.0.2:{}]
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:36:05.112059       1 main.go:301] handling current node
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:36:05.112085       1 main.go:297] Handling node with IPs: map[172.18.0.4:{}]
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:36:05.112094       1 main.go:324] Node soundcheck-netpol-worker has CIDR [10.244.1.0/24] 
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:36:15.107349       1 main.go:297] Handling node with IPs: map[172.18.0.4:{}]
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:36:15.107431       1 main.go:324] Node soundcheck-netpol-worker has CIDR [10.244.1.0/24] 
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:36:15.108015       1 main.go:297] Handling node with IPs: map[172.18.0.3:{}]
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:36:15.108049       1 main.go:324] Node soundcheck-netpol-worker2 has CIDR [10.244.2.0/24] 
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:36:15.108232       1 main.go:297] Handling node with IPs: map[172.18.0.2:{}]
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:36:15.108346       1 main.go:301] handling current node
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:36:25.103467       1 main.go:297] Handling node with IPs: map[172.18.0.2:{}]
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:36:25.103575       1 main.go:301] handling current node
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:36:25.103615       1 main.go:297] Handling node with IPs: map[172.18.0.4:{}]
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:36:25.103628       1 main.go:324] Node soundcheck-netpol-worker has CIDR [10.244.1.0/24] 
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:36:25.104204       1 main.go:297] Handling node with IPs: map[172.18.0.3:{}]
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:36:25.104254       1 main.go:324] Node soundcheck-netpol-worker2 has CIDR [10.244.2.0/24] 
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:36:35.107304       1 main.go:297] Handling node with IPs: map[172.18.0.2:{}]
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:36:35.107410       1 main.go:301] handling current node
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:36:35.107459       1 main.go:297] Handling node with IPs: map[172.18.0.4:{}]
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:36:35.107489       1 main.go:324] Node soundcheck-netpol-worker has CIDR [10.244.1.0/24] 
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:36:35.107962       1 main.go:297] Handling node with IPs: map[172.18.0.3:{}]
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:36:35.107983       1 main.go:324] Node soundcheck-netpol-worker2 has CIDR [10.244.2.0/24] 
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:36:45.106778       1 main.go:297] Handling node with IPs: map[172.18.0.3:{}]
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:36:45.106831       1 main.go:324] Node soundcheck-netpol-worker2 has CIDR [10.244.2.0/24] 
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:36:45.107355       1 main.go:297] Handling node with IPs: map[172.18.0.2:{}]
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:36:45.107393       1 main.go:301] handling current node
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:36:45.107410       1 main.go:297] Handling node with IPs: map[172.18.0.4:{}]
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:36:45.107417       1 main.go:324] Node soundcheck-netpol-worker has CIDR [10.244.1.0/24] 
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:36:55.102028       1 main.go:297] Handling node with IPs: map[172.18.0.3:{}]
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:36:55.102071       1 main.go:324] Node soundcheck-netpol-worker2 has CIDR [10.244.2.0/24] 
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:36:55.102548       1 main.go:297] Handling node with IPs: map[172.18.0.2:{}]
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:36:55.102582       1 main.go:301] handling current node
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:36:55.102596       1 main.go:297] Handling node with IPs: map[172.18.0.4:{}]
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:36:55.102602       1 main.go:324] Node soundcheck-netpol-worker has CIDR [10.244.1.0/24] 
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:37:05.106125       1 main.go:297] Handling node with IPs: map[172.18.0.3:{}]
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:37:05.106221       1 main.go:324] Node soundcheck-netpol-worker2 has CIDR [10.244.2.0/24] 
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:37:05.106704       1 main.go:297] Handling node with IPs: map[172.18.0.2:{}]
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:37:05.106738       1 main.go:301] handling current node
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:37:05.106766       1 main.go:297] Handling node with IPs: map[172.18.0.4:{}]
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:37:05.106774       1 main.go:324] Node soundcheck-netpol-worker has CIDR [10.244.1.0/24] 
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:37:15.105335       1 main.go:297] Handling node with IPs: map[172.18.0.2:{}]
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:37:15.105593       1 main.go:301] handling current node
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:37:15.105714       1 main.go:297] Handling node with IPs: map[172.18.0.4:{}]
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:37:15.105738       1 main.go:324] Node soundcheck-netpol-worker has CIDR [10.244.1.0/24] 
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:37:15.106607       1 main.go:297] Handling node with IPs: map[172.18.0.3:{}]
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:37:15.106679       1 main.go:324] Node soundcheck-netpol-worker2 has CIDR [10.244.2.0/24] 
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:37:25.102726       1 main.go:297] Handling node with IPs: map[172.18.0.2:{}]
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:37:25.102851       1 main.go:301] handling current node
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:37:25.102962       1 main.go:297] Handling node with IPs: map[172.18.0.4:{}]
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:37:25.102980       1 main.go:324] Node soundcheck-netpol-worker has CIDR [10.244.1.0/24] 
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:37:25.104104       1 main.go:297] Handling node with IPs: map[172.18.0.3:{}]
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:37:25.104225       1 main.go:324] Node soundcheck-netpol-worker2 has CIDR [10.244.2.0/24] 
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:37:35.102615       1 main.go:297] Handling node with IPs: map[172.18.0.2:{}]
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:37:35.102685       1 main.go:301] handling current node
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:37:35.102737       1 main.go:297] Handling node with IPs: map[172.18.0.4:{}]
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:37:35.102764       1 main.go:324] Node soundcheck-netpol-worker has CIDR [10.244.1.0/24] 
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:37:35.103332       1 main.go:297] Handling node with IPs: map[172.18.0.3:{}]
+[pod/kindnet-hpkqg/kindnet-cni] I1201 07:37:35.103365       1 main.go:324] Node soundcheck-netpol-worker2 has CIDR [10.244.2.0/24] 
+[pod/kindnet-khws6/kindnet-cni] I1201 07:33:39.968281       1 main.go:390] probe TCP address soundcheck-netpol-control-plane:6443
+[pod/kindnet-khws6/kindnet-cni] I1201 07:33:39.970941       1 main.go:109] connected to apiserver: https://soundcheck-netpol-control-plane:6443
+[pod/kindnet-khws6/kindnet-cni] I1201 07:33:39.971113       1 main.go:139] hostIP = 172.18.0.3
+[pod/kindnet-khws6/kindnet-cni] podIP = 172.18.0.3
+[pod/kindnet-khws6/kindnet-cni] I1201 07:33:39.971185       1 main.go:148] setting mtu 65535 for CNI 
+[pod/kindnet-khws6/kindnet-cni] I1201 07:33:39.971196       1 main.go:178] kindnetd IP family: "ipv4"
+[pod/kindnet-khws6/kindnet-cni] I1201 07:33:39.971202       1 main.go:182] noMask IPv4 subnets: [10.244.0.0/16]
+[pod/kindnet-khws6/kindnet-cni] time="2026-12-01T07:33:40Z" level=info msg="Created plugin 10-kube-network-policies (kindnetd, handles RunPodSandbox,RemovePodSandbox)"
+[pod/kindnet-khws6/kindnet-cni] I1201 07:33:40.067946       1 controller.go:377] "Starting controller" name="kube-network-policies"
+[pod/kindnet-khws6/kindnet-cni] I1201 07:33:40.067976       1 controller.go:381] "Waiting for informer caches to sync"
+[pod/kindnet-khws6/kindnet-cni] I1201 07:33:40.067982       1 shared_informer.go:350] "Waiting for caches to sync" controller="kube-network-policies"
+[pod/kindnet-khws6/kindnet-cni] time="2026-12-01T07:33:40Z" level=info msg="Registering plugin 10-kube-network-policies..."
+[pod/kindnet-khws6/kindnet-cni] time="2026-12-01T07:33:40Z" level=info msg="Configuring plugin 10-kube-network-policies for runtime containerd/v2.1.3..."
+[pod/kindnet-khws6/kindnet-cni] time="2026-12-01T07:33:40Z" level=info msg="Started plugin 10-kube-network-policies..."
+[pod/kindnet-khws6/kindnet-cni] I1201 07:33:40.219301       1 nri.go:56] Synchronized state with the runtime (2 pods, 2 containers)...
+[pod/kindnet-khws6/kindnet-cni] I1201 07:33:40.268862       1 shared_informer.go:357] "Caches are synced" controller="kube-network-policies"
+[pod/kindnet-khws6/kindnet-cni] I1201 07:33:40.268883       1 metrics.go:72] Registering metrics
+[pod/kindnet-khws6/kindnet-cni] I1201 07:33:40.268912       1 controller.go:711] "Syncing nftables rules"
+[pod/kindnet-khws6/kindnet-cni] I1201 07:33:50.069878       1 main.go:297] Handling node with IPs: map[172.18.0.2:{}]
+[pod/kindnet-khws6/kindnet-cni] I1201 07:33:50.069988       1 main.go:324] Node soundcheck-netpol-control-plane has CIDR [10.244.0.0/24] 
+[pod/kindnet-khws6/kindnet-cni] I1201 07:33:50.070375       1 routes.go:62] Adding route {Ifindex: 0 Dst: 10.244.0.0/24 Src: <nil> Gw: 172.18.0.2 Flags: [] Table: 0 Realm: 0} 
+[pod/kindnet-khws6/kindnet-cni] I1201 07:33:50.070585       1 main.go:297] Handling node with IPs: map[172.18.0.4:{}]
+[pod/kindnet-khws6/kindnet-cni] I1201 07:33:50.070603       1 main.go:324] Node soundcheck-netpol-worker has CIDR [10.244.1.0/24] 
+[pod/kindnet-khws6/kindnet-cni] I1201 07:33:50.070662       1 routes.go:62] Adding route {Ifindex: 0 Dst: 10.244.1.0/24 Src: <nil> Gw: 172.18.0.4 Flags: [] Table: 0 Realm: 0} 
+[pod/kindnet-khws6/kindnet-cni] I1201 07:33:50.070723       1 main.go:297] Handling node with IPs: map[172.18.0.3:{}]
+[pod/kindnet-khws6/kindnet-cni] I1201 07:33:50.070737       1 main.go:301] handling current node
+[pod/kindnet-khws6/kindnet-cni] I1201 07:34:00.067780       1 main.go:297] Handling node with IPs: map[172.18.0.2:{}]
+[pod/kindnet-khws6/kindnet-cni] I1201 07:34:00.067898       1 main.go:324] Node soundcheck-netpol-control-plane has CIDR [10.244.0.0/24] 
+[pod/kindnet-khws6/kindnet-cni] I1201 07:34:00.068265       1 main.go:297] Handling node with IPs: map[172.18.0.4:{}]
+[pod/kindnet-khws6/kindnet-cni] I1201 07:34:00.068352       1 main.go:324] Node soundcheck-netpol-worker has CIDR [10.244.1.0/24] 
+[pod/kindnet-khws6/kindnet-cni] I1201 07:34:00.069215       1 main.go:297] Handling node with IPs: map[172.18.0.3:{}]
+[pod/kindnet-khws6/kindnet-cni] I1201 07:34:00.069290       1 main.go:301] handling current node
+[pod/kindnet-khws6/kindnet-cni] I1201 07:34:10.070186       1 main.go:297] Handling node with IPs: map[172.18.0.2:{}]
+[pod/kindnet-khws6/kindnet-cni] I1201 07:34:10.070244       1 main.go:324] Node soundcheck-netpol-control-plane has CIDR [10.244.0.0/24] 
+[pod/kindnet-khws6/kindnet-cni] I1201 07:34:10.070606       1 main.go:297] Handling node with IPs: map[172.18.0.4:{}]
+[pod/kindnet-khws6/kindnet-cni] I1201 07:34:10.070638       1 main.go:324] Node soundcheck-netpol-worker has CIDR [10.244.1.0/24] 
+[pod/kindnet-khws6/kindnet-cni] I1201 07:34:10.070728       1 main.go:297] Handling node with IPs: map[172.18.0.3:{}]
+[pod/kindnet-khws6/kindnet-cni] I1201 07:34:10.070739       1 main.go:301] handling current node
+[pod/kindnet-khws6/kindnet-cni] I1201 07:34:20.069614       1 main.go:297] Handling node with IPs: map[172.18.0.2:{}]
+[pod/kindnet-khws6/kindnet-cni] I1201 07:34:20.069696       1 main.go:324] Node soundcheck-netpol-control-plane has CIDR [10.244.0.0/24] 
+[pod/kindnet-khws6/kindnet-cni] I1201 07:34:20.070065       1 main.go:297] Handling node with IPs: map[172.18.0.4:{}]
+[pod/kindnet-khws6/kindnet-cni] I1201 07:34:20.070179       1 main.go:324] Node soundcheck-netpol-worker has CIDR [10.244.1.0/24] 
+[pod/kindnet-khws6/kindnet-cni] I1201 07:34:20.070297       1 main.go:297] Handling node with IPs: map[172.18.0.3:{}]
+[pod/kindnet-khws6/kindnet-cni] I1201 07:34:20.070327       1 main.go:301] handling current node
+[pod/kindnet-khws6/kindnet-cni] I1201 07:34:30.068592       1 main.go:297] Handling node with IPs: map[172.18.0.4:{}]
+[pod/kindnet-khws6/kindnet-cni] I1201 07:34:30.068646       1 main.go:324] Node soundcheck-netpol-worker has CIDR [10.244.1.0/24] 
+[pod/kindnet-khws6/kindnet-cni] I1201 07:34:30.068960       1 main.go:297] Handling node with IPs: map[172.18.0.3:{}]
+[pod/kindnet-khws6/kindnet-cni] I1201 07:34:30.069008       1 main.go:301] handling current node
+[pod/kindnet-khws6/kindnet-cni] I1201 07:34:30.069072       1 main.go:297] Handling node with IPs: map[172.18.0.2:{}]
+[pod/kindnet-khws6/kindnet-cni] I1201 07:34:30.069140       1 main.go:324] Node soundcheck-netpol-control-plane has CIDR [10.244.0.0/24] 
+[pod/kindnet-khws6/kindnet-cni] I1201 07:34:40.070014       1 main.go:297] Handling node with IPs: map[172.18.0.2:{}]
+[pod/kindnet-khws6/kindnet-cni] I1201 07:34:40.070377       1 main.go:324] Node soundcheck-netpol-control-plane has CIDR [10.244.0.0/24] 
+[pod/kindnet-khws6/kindnet-cni] I1201 07:34:40.071019       1 main.go:297] Handling node with IPs: map[172.18.0.4:{}]
+[pod/kindnet-khws6/kindnet-cni] I1201 07:34:40.071053       1 main.go:324] Node soundcheck-netpol-worker has CIDR [10.244.1.0/24] 
+[pod/kindnet-khws6/kindnet-cni] I1201 07:34:40.071340       1 main.go:297] Handling node with IPs: map[172.18.0.3:{}]
+[pod/kindnet-khws6/kindnet-cni] I1201 07:34:40.071384       1 main.go:301] handling current node
+[pod/kindnet-khws6/kindnet-cni] I1201 07:34:50.070649       1 main.go:297] Handling node with IPs: map[172.18.0.4:{}]
+[pod/kindnet-khws6/kindnet-cni] I1201 07:34:50.070730       1 main.go:324] Node soundcheck-netpol-worker has CIDR [10.244.1.0/24] 
+[pod/kindnet-khws6/kindnet-cni] I1201 07:34:50.072910       1 main.go:297] Handling node with IPs: map[172.18.0.3:{}]
+[pod/kindnet-khws6/kindnet-cni] I1201 07:34:50.072978       1 main.go:301] handling current node
+[pod/kindnet-khws6/kindnet-cni] I1201 07:34:50.073004       1 main.go:297] Handling node with IPs: map[172.18.0.2:{}]
+[pod/kindnet-khws6/kindnet-cni] I1201 07:34:50.073014       1 main.go:324] Node soundcheck-netpol-control-plane has CIDR [10.244.0.0/24] 
+[pod/kindnet-khws6/kindnet-cni] I1201 07:35:00.068741       1 main.go:297] Handling node with IPs: map[172.18.0.2:{}]
+[pod/kindnet-khws6/kindnet-cni] I1201 07:35:00.068820       1 main.go:324] Node soundcheck-netpol-control-plane has CIDR [10.244.0.0/24] 
+[pod/kindnet-khws6/kindnet-cni] I1201 07:35:00.069254       1 main.go:297] Handling node with IPs: map[172.18.0.4:{}]
+[pod/kindnet-khws6/kindnet-cni] I1201 07:35:00.069274       1 main.go:324] Node soundcheck-netpol-worker has CIDR [10.244.1.0/24] 
+[pod/kindnet-khws6/kindnet-cni] I1201 07:35:00.069439       1 main.go:297] Handling node with IPs: map[172.18.0.3:{}]
+[pod/kindnet-khws6/kindnet-cni] I1201 07:35:00.069456       1 main.go:301] handling current node
+[pod/kindnet-khws6/kindnet-cni] I1201 07:35:10.069624       1 main.go:297] Handling node with IPs: map[172.18.0.4:{}]
+[pod/kindnet-khws6/kindnet-cni] I1201 07:35:10.069726       1 main.go:324] Node soundcheck-netpol-worker has CIDR [10.244.1.0/24] 
+[pod/kindnet-khws6/kindnet-cni] I1201 07:35:10.070070       1 main.go:297] Handling node with IPs: map[172.18.0.3:{}]
+[pod/kindnet-khws6/kindnet-cni] I1201 07:35:10.070099       1 main.go:301] handling current node
+[pod/kindnet-khws6/kindnet-cni] I1201 07:35:10.070115       1 main.go:297] Handling node with IPs: map[172.18.0.2:{}]
+[pod/kindnet-khws6/kindnet-cni] I1201 07:35:10.070123       1 main.go:324] Node soundcheck-netpol-control-plane has CIDR [10.244.0.0/24] 
+[pod/kindnet-khws6/kindnet-cni] I1201 07:35:20.071801       1 main.go:297] Handling node with IPs: map[172.18.0.2:{}]
+[pod/kindnet-khws6/kindnet-cni] I1201 07:35:20.071987       1 main.go:324] Node soundcheck-netpol-control-plane has CIDR [10.244.0.0/24] 
+[pod/kindnet-khws6/kindnet-cni] I1201 07:35:20.072639       1 main.go:297] Handling node with IPs: map[172.18.0.4:{}]
+[pod/kindnet-khws6/kindnet-cni] I1201 07:35:20.072674       1 main.go:324] Node soundcheck-netpol-worker has CIDR [10.244.1.0/24] 
+[pod/kindnet-khws6/kindnet-cni] I1201 07:35:20.072901       1 main.go:297] Handling node with IPs: map[172.18.0.3:{}]
+[pod/kindnet-khws6/kindnet-cni] I1201 07:35:20.072934       1 main.go:301] handling current node
+[pod/kindnet-khws6/kindnet-cni] I1201 07:35:28.394065       1 controller.go:711] "Syncing nftables rules"
+[pod/kindnet-khws6/kindnet-cni] I1201 07:35:30.068316       1 main.go:297] Handling node with IPs: map[172.18.0.2:{}]
+[pod/kindnet-khws6/kindnet-cni] I1201 07:35:30.068402       1 main.go:324] Node soundcheck-netpol-control-plane has CIDR [10.244.0.0/24] 
+[pod/kindnet-khws6/kindnet-cni] I1201 07:35:30.068908       1 main.go:297] Handling node with IPs: map[172.18.0.4:{}]
+[pod/kindnet-khws6/kindnet-cni] I1201 07:35:30.068946       1 main.go:324] Node soundcheck-netpol-worker has CIDR [10.244.1.0/24] 
+[pod/kindnet-khws6/kindnet-cni] I1201 07:35:30.069300       1 main.go:297] Handling node with IPs: map[172.18.0.3:{}]
+[pod/kindnet-khws6/kindnet-cni] I1201 07:35:30.069348       1 main.go:301] handling current node
+[pod/kindnet-khws6/kindnet-cni] I1201 07:35:40.067548       1 main.go:297] Handling node with IPs: map[172.18.0.2:{}]
+[pod/kindnet-khws6/kindnet-cni] I1201 07:35:40.067799       1 main.go:324] Node soundcheck-netpol-control-plane has CIDR [10.244.0.0/24] 
+[pod/kindnet-khws6/kindnet-cni] I1201 07:35:40.068600       1 main.go:297] Handling node with IPs: map[172.18.0.4:{}]
+[pod/kindnet-khws6/kindnet-cni] I1201 07:35:40.068661       1 main.go:324] Node soundcheck-netpol-worker has CIDR [10.244.1.0/24] 
+[pod/kindnet-khws6/kindnet-cni] I1201 07:35:40.069135       1 main.go:297] Handling node with IPs: map[172.18.0.3:{}]
+[pod/kindnet-khws6/kindnet-cni] I1201 07:35:40.069199       1 main.go:301] handling current node
+[pod/kindnet-khws6/kindnet-cni] I1201 07:35:50.076486       1 main.go:297] Handling node with IPs: map[172.18.0.2:{}]
+[pod/kindnet-khws6/kindnet-cni] I1201 07:35:50.076629       1 main.go:324] Node soundcheck-netpol-control-plane has CIDR [10.244.0.0/24] 
+[pod/kindnet-khws6/kindnet-cni] I1201 07:35:50.077077       1 main.go:297] Handling node with IPs: map[172.18.0.4:{}]
+[pod/kindnet-khws6/kindnet-cni] I1201 07:35:50.077108       1 main.go:324] Node soundcheck-netpol-worker has CIDR [10.244.1.0/24] 
+[pod/kindnet-khws6/kindnet-cni] I1201 07:35:50.077294       1 main.go:297] Handling node with IPs: map[172.18.0.3:{}]
+[pod/kindnet-khws6/kindnet-cni] I1201 07:35:50.077325       1 main.go:301] handling current node
+[pod/kindnet-khws6/kindnet-cni] I1201 07:35:55.073361       1 controller.go:711] "Syncing nftables rules"
+[pod/kindnet-khws6/kindnet-cni] I1201 07:36:00.074373       1 main.go:297] Handling node with IPs: map[172.18.0.2:{}]
+[pod/kindnet-khws6/kindnet-cni] I1201 07:36:00.074457       1 main.go:324] Node soundcheck-netpol-control-plane has CIDR [10.244.0.0/24] 
+[pod/kindnet-khws6/kindnet-cni] I1201 07:36:00.074891       1 main.go:297] Handling node with IPs: map[172.18.0.4:{}]
+[pod/kindnet-khws6/kindnet-cni] I1201 07:36:00.074932       1 main.go:324] Node soundcheck-netpol-worker has CIDR [10.244.1.0/24] 
+[pod/kindnet-khws6/kindnet-cni] I1201 07:36:00.075171       1 main.go:297] Handling node with IPs: map[172.18.0.3:{}]
+[pod/kindnet-khws6/kindnet-cni] I1201 07:36:00.075198       1 main.go:301] handling current node
+[pod/kindnet-khws6/kindnet-cni] I1201 07:36:10.069184       1 main.go:297] Handling node with IPs: map[172.18.0.2:{}]
+[pod/kindnet-khws6/kindnet-cni] I1201 07:36:10.069245       1 main.go:324] Node soundcheck-netpol-control-plane has CIDR [10.244.0.0/24] 
+[pod/kindnet-khws6/kindnet-cni] I1201 07:36:10.069498       1 main.go:297] Handling node with IPs: map[172.18.0.4:{}]
+[pod/kindnet-khws6/kindnet-cni] I1201 07:36:10.069524       1 main.go:324] Node soundcheck-netpol-worker has CIDR [10.244.1.0/24] 
+[pod/kindnet-khws6/kindnet-cni] I1201 07:36:10.069647       1 main.go:297] Handling node with IPs: map[172.18.0.3:{}]
+[pod/kindnet-khws6/kindnet-cni] I1201 07:36:10.069675       1 main.go:301] handling current node
+[pod/kindnet-khws6/kindnet-cni] I1201 07:36:20.078633       1 main.go:297] Handling node with IPs: map[172.18.0.2:{}]
+[pod/kindnet-khws6/kindnet-cni] I1201 07:36:20.078746       1 main.go:324] Node soundcheck-netpol-control-plane has CIDR [10.244.0.0/24] 
+[pod/kindnet-khws6/kindnet-cni] I1201 07:36:20.079299       1 main.go:297] Handling node with IPs: map[172.18.0.4:{}]
+[pod/kindnet-khws6/kindnet-cni] I1201 07:36:20.079391       1 main.go:324] Node soundcheck-netpol-worker has CIDR [10.244.1.0/24] 
+[pod/kindnet-khws6/kindnet-cni] I1201 07:36:20.079697       1 main.go:297] Handling node with IPs: map[172.18.0.3:{}]
+[pod/kindnet-khws6/kindnet-cni] I1201 07:36:20.079734       1 main.go:301] handling current node
+[pod/kindnet-khws6/kindnet-cni] I1201 07:36:28.007731       1 controller.go:711] "Syncing nftables rules"
+[pod/kindnet-khws6/kindnet-cni] I1201 07:36:30.069859       1 main.go:297] Handling node with IPs: map[172.18.0.2:{}]
+[pod/kindnet-khws6/kindnet-cni] I1201 07:36:30.070065       1 main.go:324] Node soundcheck-netpol-control-plane has CIDR [10.244.0.0/24] 
+[pod/kindnet-khws6/kindnet-cni] I1201 07:36:30.070482       1 main.go:297] Handling node with IPs: map[172.18.0.4:{}]
+[pod/kindnet-khws6/kindnet-cni] I1201 07:36:30.070522       1 main.go:324] Node soundcheck-netpol-worker has CIDR [10.244.1.0/24] 
+[pod/kindnet-khws6/kindnet-cni] I1201 07:36:30.071343       1 main.go:297] Handling node with IPs: map[172.18.0.3:{}]
+[pod/kindnet-khws6/kindnet-cni] I1201 07:36:30.071392       1 main.go:301] handling current node
+[pod/kindnet-khws6/kindnet-cni] I1201 07:36:40.068439       1 main.go:297] Handling node with IPs: map[172.18.0.2:{}]
+[pod/kindnet-khws6/kindnet-cni] I1201 07:36:40.068533       1 main.go:324] Node soundcheck-netpol-control-plane has CIDR [10.244.0.0/24] 
+[pod/kindnet-khws6/kindnet-cni] I1201 07:36:40.068998       1 main.go:297] Handling node with IPs: map[172.18.0.4:{}]
+[pod/kindnet-khws6/kindnet-cni] I1201 07:36:40.069056       1 main.go:324] Node soundcheck-netpol-worker has CIDR [10.244.1.0/24] 
+[pod/kindnet-khws6/kindnet-cni] I1201 07:36:40.069328       1 main.go:297] Handling node with IPs: map[172.18.0.3:{}]
+[pod/kindnet-khws6/kindnet-cni] I1201 07:36:40.069343       1 main.go:301] handling current node
+[pod/kindnet-khws6/kindnet-cni] I1201 07:36:50.075260       1 main.go:297] Handling node with IPs: map[172.18.0.4:{}]
+[pod/kindnet-khws6/kindnet-cni] I1201 07:36:50.075331       1 main.go:324] Node soundcheck-netpol-worker has CIDR [10.244.1.0/24] 
+[pod/kindnet-khws6/kindnet-cni] I1201 07:36:50.075622       1 main.go:297] Handling node with IPs: map[172.18.0.3:{}]
+[pod/kindnet-khws6/kindnet-cni] I1201 07:36:50.075669       1 main.go:301] handling current node
+[pod/kindnet-khws6/kindnet-cni] I1201 07:36:50.075688       1 main.go:297] Handling node with IPs: map[172.18.0.2:{}]
+[pod/kindnet-khws6/kindnet-cni] I1201 07:36:50.075698       1 main.go:324] Node soundcheck-netpol-control-plane has CIDR [10.244.0.0/24] 
+[pod/kindnet-khws6/kindnet-cni] I1201 07:36:52.034260       1 controller.go:711] "Syncing nftables rules"
+[pod/kindnet-khws6/kindnet-cni] I1201 07:37:00.069559       1 main.go:297] Handling node with IPs: map[172.18.0.4:{}]
+[pod/kindnet-khws6/kindnet-cni] I1201 07:37:00.069692       1 main.go:324] Node soundcheck-netpol-worker has CIDR [10.244.1.0/24] 
+[pod/kindnet-khws6/kindnet-cni] I1201 07:37:00.070194       1 main.go:297] Handling node with IPs: map[172.18.0.3:{}]
+[pod/kindnet-khws6/kindnet-cni] I1201 07:37:00.070236       1 main.go:301] handling current node
+[pod/kindnet-khws6/kindnet-cni] I1201 07:37:00.070259       1 main.go:297] Handling node with IPs: map[172.18.0.2:{}]
+[pod/kindnet-khws6/kindnet-cni] I1201 07:37:00.070327       1 main.go:324] Node soundcheck-netpol-control-plane has CIDR [10.244.0.0/24] 
+[pod/kindnet-khws6/kindnet-cni] I1201 07:37:10.078107       1 main.go:297] Handling node with IPs: map[172.18.0.2:{}]
+[pod/kindnet-khws6/kindnet-cni] I1201 07:37:10.078166       1 main.go:324] Node soundcheck-netpol-control-plane has CIDR [10.244.0.0/24] 
+[pod/kindnet-khws6/kindnet-cni] I1201 07:37:10.078494       1 main.go:297] Handling node with IPs: map[172.18.0.4:{}]
+[pod/kindnet-khws6/kindnet-cni] I1201 07:37:10.078526       1 main.go:324] Node soundcheck-netpol-worker has CIDR [10.244.1.0/24] 
+[pod/kindnet-khws6/kindnet-cni] I1201 07:37:10.078915       1 main.go:297] Handling node with IPs: map[172.18.0.3:{}]
+[pod/kindnet-khws6/kindnet-cni] I1201 07:37:10.078981       1 main.go:301] handling current node
+[pod/kindnet-khws6/kindnet-cni] I1201 07:37:20.067307       1 main.go:297] Handling node with IPs: map[172.18.0.2:{}]
+[pod/kindnet-khws6/kindnet-cni] I1201 07:37:20.067360       1 main.go:324] Node soundcheck-netpol-control-plane has CIDR [10.244.0.0/24] 
+[pod/kindnet-khws6/kindnet-cni] I1201 07:37:20.067695       1 main.go:297] Handling node with IPs: map[172.18.0.4:{}]
+[pod/kindnet-khws6/kindnet-cni] I1201 07:37:20.067729       1 main.go:324] Node soundcheck-netpol-worker has CIDR [10.244.1.0/24] 
+[pod/kindnet-khws6/kindnet-cni] I1201 07:37:20.067982       1 main.go:297] Handling node with IPs: map[172.18.0.3:{}]
+[pod/kindnet-khws6/kindnet-cni] I1201 07:37:20.068016       1 main.go:301] handling current node
+[pod/kindnet-khws6/kindnet-cni] I1201 07:37:30.069328       1 main.go:297] Handling node with IPs: map[172.18.0.2:{}]
+[pod/kindnet-khws6/kindnet-cni] I1201 07:37:30.069428       1 main.go:324] Node soundcheck-netpol-control-plane has CIDR [10.244.0.0/24] 
+[pod/kindnet-khws6/kindnet-cni] I1201 07:37:30.070872       1 main.go:297] Handling node with IPs: map[172.18.0.4:{}]
+[pod/kindnet-khws6/kindnet-cni] I1201 07:37:30.070998       1 main.go:324] Node soundcheck-netpol-worker has CIDR [10.244.1.0/24] 
+[pod/kindnet-khws6/kindnet-cni] I1201 07:37:30.071479       1 main.go:297] Handling node with IPs: map[172.18.0.3:{}]
+[pod/kindnet-khws6/kindnet-cni] I1201 07:37:30.071498       1 main.go:301] handling current node
+[pod/kindnet-khws6/kindnet-cni] I1201 07:37:40.069846       1 main.go:297] Handling node with IPs: map[172.18.0.2:{}]
+[pod/kindnet-khws6/kindnet-cni] I1201 07:37:40.069874       1 main.go:324] Node soundcheck-netpol-control-plane has CIDR [10.244.0.0/24] 
+[pod/kindnet-khws6/kindnet-cni] I1201 07:37:40.070104       1 main.go:297] Handling node with IPs: map[172.18.0.4:{}]
+[pod/kindnet-khws6/kindnet-cni] I1201 07:37:40.070113       1 main.go:324] Node soundcheck-netpol-worker has CIDR [10.244.1.0/24] 
+[pod/kindnet-khws6/kindnet-cni] I1201 07:37:40.070176       1 main.go:297] Handling node with IPs: map[172.18.0.3:{}]
+[pod/kindnet-khws6/kindnet-cni] I1201 07:37:40.070180       1 main.go:301] handling current node

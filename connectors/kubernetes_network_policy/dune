@@ -1,0 +1,3 @@
+(library
+ (name soundcheck_kubernetes_network_policy)
+ (libraries soundcheck_core))

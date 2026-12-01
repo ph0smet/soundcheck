@@ -1,0 +1,44 @@
+{
+  "kind": "kubernetes-network-policy-snapshot",
+  "policies": [
+    {
+      "apiVersion": "networking.k8s.io/v1",
+      "kind": "NetworkPolicy",
+      "metadata": {
+        "name": "db-ingress",
+        "namespace": "app"
+      },
+      "spec": {
+        "ingress": [],
+        "podSelector": {
+          "matchLabels": {
+            "role": "db"
+          }
+        },
+        "policyTypes": [
+          "Ingress"
+        ]
+      }
+    },
+    {
+      "apiVersion": "networking.k8s.io/v1",
+      "kind": "NetworkPolicy",
+      "metadata": {
+        "name": "frontend-egress",
+        "namespace": "app"
+      },
+      "spec": {
+        "egress": [],
+        "podSelector": {
+          "matchLabels": {
+            "role": "frontend"
+          }
+        },
+        "policyTypes": [
+          "Egress"
+        ]
+      }
+    }
+  ],
+  "schema_version": 1
+}

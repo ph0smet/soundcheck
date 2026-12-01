@@ -1,0 +1,5 @@
+{
+  "kind": "kubernetes-network-policy-snapshot",
+  "policies": [],
+  "schema_version": 1
+}

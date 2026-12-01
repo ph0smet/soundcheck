@@ -1,0 +1,2 @@
+# Preserve exact controller log bytes, including Kubernetes' trailing spaces.
+*.log -whitespace

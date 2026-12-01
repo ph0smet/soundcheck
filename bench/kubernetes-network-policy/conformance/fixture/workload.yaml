@@ -1,0 +1,72 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: app
+  labels:
+    project: soundcheck
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: other
+  labels:
+    project: soundcheck
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: db
+  namespace: app
+  labels:
+    role: db
+spec:
+  nodeName: soundcheck-netpol-worker2
+  containers:
+    - name: listener
+      image: docker.io/library/busybox:1.36.1@sha256:73aaf090f3d85aa34ee199857f03fa3a95c8ede2ffd4cc2cdb5b94e566b11662
+      command: ["sh", "-c", "mkdir -p /www; echo ok >/www/index.html; httpd -p 5432 -h /www; httpd -p 443 -h /www; sleep 86400"]
+      ports:
+        - containerPort: 5432
+        - containerPort: 443
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: frontend
+  namespace: app
+  labels:
+    role: frontend
+spec:
+  nodeName: soundcheck-netpol-worker
+  containers:
+    - name: client
+      image: docker.io/library/busybox:1.36.1@sha256:73aaf090f3d85aa34ee199857f03fa3a95c8ede2ffd4cc2cdb5b94e566b11662
+      command: ["sh", "-c", "sleep 86400"]
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: batch
+  namespace: app
+  labels:
+    role: batch
+spec:
+  nodeName: soundcheck-netpol-worker
+  containers:
+    - name: client
+      image: docker.io/library/busybox:1.36.1@sha256:73aaf090f3d85aa34ee199857f03fa3a95c8ede2ffd4cc2cdb5b94e566b11662
+      command: ["sh", "-c", "sleep 86400"]
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: frontend
+  namespace: other
+  labels:
+    role: frontend
+spec:
+  nodeName: soundcheck-netpol-worker2
+  containers:
+    - name: client
+      image: docker.io/library/busybox:1.36.1@sha256:73aaf090f3d85aa34ee199857f03fa3a95c8ede2ffd4cc2cdb5b94e566b11662
+      command: ["sh", "-c", "sleep 86400"]
