@@ -130,7 +130,7 @@ let witness_request witness : Ir.request =
   let object_ = field "object_request" witness in
   {principal=Authenticated (string "principal" witness);action=string "action" witness;
    resource="";context=[];source=0l;host="";scheme="";sni="";
-   object_request=Some {namespace=string "namespace" object_;resource_kind=string "resource_kind" object_;name=string "name" object_}}
+   object_request=Some {namespace=string "namespace" object_;resource_kind=string "resource_kind" object_;name=string "name" object_}; network_flow = None}
 let assert_witness spec ?before ~after report =
   if string "result" report="violated" then begin
     let witness = field "counterexample" report in
@@ -173,7 +173,7 @@ let saved_model value : Solve.model =
    object_request=Some {namespace=string "namespace" object_;resource_kind=string "resource_kind" object_;name=string "name" object_};
    src_ip=(ok (Cidr.parse (string "source_ip" value))).base;host=string "host" value;
    scheme=string "scheme" value;sni=string "sni" value;
-   headers=List.map (fun item -> string "name" item,string "value" item) (array "headers" value)}
+   headers=List.map (fun item -> string "name" item,string "value" item) (array "headers" value); network_flow = None}
 let assert_evidence directory spec ?before ~after stdout =
   let artifact metadata =
     let value = read (Filename.concat directory (string "path" metadata)) in
@@ -236,7 +236,7 @@ let annotation_checks () =
     let witness : Report.counterexample = {principal="reader";action;path="";route=None;service=None;
       shadowed_route=None;shadowed_service=None;host="";scheme="";sni="";source_ip=0l;headers=[];
       object_request=Some {namespace;resource_kind="secrets";name};identity_groups=Some [];
-      granting_rules=[];note="RBAC decision: Allow"} in
+      granting_rules=[];note="RBAC decision: Allow"; network_flow = None} in
     Soundcheck_ci.Github_annotation.render ~file:"rbac.json"
       {Report.result=Violated witness;property_name="rbac-access";property_description="";
        assurance=None;frozen_spec=None;clause=None} in

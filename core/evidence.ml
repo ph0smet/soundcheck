@@ -85,7 +85,7 @@ let phase_name = function
 let query_file (entry : Contract_verify.trace_entry) =
   ("queries/" ^ entry.obligation.id ^ ".smt2", entry.obligation.smtlib)
 
-let obligation_json (entry : Contract_verify.trace_entry) =
+let obligation_json_with model_json (entry : Contract_verify.trace_entry) =
   let execution, result, model, reason =
     match entry.execution with
     | Contract_verify.Not_executed -> ("not_executed", None, "null", None)
@@ -105,6 +105,8 @@ let obligation_json (entry : Contract_verify.trace_entry) =
     clauses (artifact_json (query_file entry)) (json_string execution)
     (json_option result) model (json_option reason)
 
+let obligation_json = obligation_json_with model_json
+
 let outcome_name = function
   | Report.Proved -> "proved"
   | Report.Vacuous -> "vacuous"
@@ -119,7 +121,8 @@ let safe_id id =
         | _ -> false)
        id
 
-let create ~config ~(profile : profile) ~(provenance : provenance)
+let create_with ~bundle_schema_version ~report_schema_version ~report_json
+    ~obligation_json ~config ~(profile : profile) ~(provenance : provenance)
     ~(report : Report.t) ~trace =
   let plan =
     match trace, report.result, report.assurance with
@@ -147,7 +150,7 @@ let create ~config ~(profile : profile) ~(provenance : provenance)
     else
       let contract = ("contract.json", frozen.canonical ^ "\n") in
       let profile_file = ("assurance-profile.json", profile.json ^ "\n") in
-      let report_file = ("report.json", Report.to_json report ^ "\n") in
+      let report_file = ("report.json", report_json report ^ "\n") in
       let z3_version, version_error =
         match provenance.z3_version with
         | Ok version -> (Some version, None)
@@ -157,16 +160,22 @@ let create ~config ~(profile : profile) ~(provenance : provenance)
       let manifest =
         Printf.sprintf
           "{\"schema_version\":%d,\"config\":{\"sha256\":%s,\"size_bytes\":%d},\"contract\":%s,\"assurance_profile\":{\"id\":%s,\"artifact\":%s},\"soundcheck\":{\"executable_sha256\":%s,\"ocaml_version\":%s,\"report_schema_version\":%d},\"solver\":{\"name\":\"z3\",\"version\":%s,\"version_error\":%s},\"obligation_plan\":{\"status\":%s,\"reason\":%s},\"obligations\":[%s],\"report\":%s,\"result\":%s}\n"
-          schema_version (json_string (Sha256.string config)) (String.length config)
+          bundle_schema_version (json_string (Sha256.string config)) (String.length config)
           (artifact_json contract) (json_string profile.id) (artifact_json profile_file)
           (json_string provenance.executable_sha256) (json_string provenance.ocaml_version)
-          Report.schema_version (json_option z3_version) (json_option version_error)
+          report_schema_version (json_option z3_version) (json_option version_error)
           (json_string plan_status) (json_option plan_reason) obligations
           (artifact_json report_file) (json_string (outcome_name report.result))
       in
       Ok
         ([ contract; profile_file; report_file ] @ List.map query_file entries
          @ [ ("manifest.json", manifest) ])
+
+let create ~config ~profile ~provenance ~report ~trace =
+  create_with ~bundle_schema_version:schema_version
+    ~report_schema_version:Report.schema_version
+    ~report_json:Report.to_json ~obligation_json
+    ~config ~profile ~provenance ~report ~trace
 
 type preservation_trace = {
   id : string;
@@ -362,3 +371,59 @@ let write ~directory bundle =
   | Unix.Unix_error (error, operation, argument) ->
     Error
       (Printf.sprintf "%s(%s): %s" operation argument (Unix.error_message error))
+
+let network_schema_version = 4
+
+let network_flow_json (flow : Ir.network_flow) =
+  let endpoint_json (endpoint : Ir.network_endpoint) =
+    Printf.sprintf "{\"namespace\":%s,\"pod\":%s}"
+      (json_string endpoint.namespace) (json_string endpoint.pod) in
+  let protocol = match flow.protocol with Ir.Tcp -> "TCP" | Ir.Udp -> "UDP" in
+  Printf.sprintf
+    "{\"source_pod\":%s,\"destination_pod\":%s,\"protocol\":%s,\"destination_port\":%d}"
+    (endpoint_json flow.source_pod) (endpoint_json flow.destination_pod)
+    (json_string protocol) flow.destination_port
+
+let network_model_json (model : Solve.model) =
+  let legacy = model_json model in
+  let flow = match model.network_flow with
+    | Some flow -> network_flow_json flow
+    | None -> "null" in
+  String.sub legacy 0 (String.length legacy - 1)
+  ^ ",\"network_flow\":" ^ flow ^ "}"
+
+let create_network ~config ~profile ~provenance ~(report : Report.t) ~trace =
+  let ( let* ) = Result.bind in
+  let* () = match trace with
+    | None -> Ok ()
+    | Some entries -> verification_stages report entries in
+  let* () = match trace with
+    | None -> Ok ()
+    | Some entries ->
+      if List.exists (fun (entry : Contract_verify.trace_entry) ->
+          match entry.execution with
+          | Contract_verify.Executed (Solve.Violated model) -> model.network_flow = None
+          | _ -> false) entries then
+        Error "network evidence has an executed SAT model without a typed flow"
+      else Ok () in
+  let* () = match report.result, trace with
+    | Report.Violated witness, Some entries ->
+      (match List.find_opt (fun (entry : Contract_verify.trace_entry) ->
+           entry.obligation.phase = Contract_verify.Clause
+           && (match entry.execution with
+               | Contract_verify.Executed (Solve.Violated _) -> true
+               | _ -> false)) entries with
+       | None -> Error "network evidence has no decisive clause SAT"
+       | Some entry ->
+         (match entry.execution, witness.network_flow, report.clause with
+          | Contract_verify.Executed (Solve.Violated model), Some flow, Some clause
+            when model.network_flow = Some flow
+              && List.mem clause.name entry.obligation.clauses -> Ok ()
+          | _ -> Error "network report flow or clause disagrees with decisive SAT model"))
+    | Report.Violated _, None -> Error "network violation evidence needs a trace"
+    | _ -> Ok () in
+  create_with ~bundle_schema_version:network_schema_version
+    ~report_schema_version:Report.network_schema_version
+    ~report_json:Report.to_network_json
+    ~obligation_json:(obligation_json_with network_model_json)
+    ~config ~profile ~provenance ~report ~trace

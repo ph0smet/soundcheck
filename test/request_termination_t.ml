@@ -14,7 +14,7 @@ let request ?(source = 0l) () : Ir.request =
     source;
     host = "";
     scheme = "http";
-    sni = "" }
+    sni = "" ; network_flow = None}
 
 let config ?(service_plugin = "") route_plugin =
   Printf.sprintf

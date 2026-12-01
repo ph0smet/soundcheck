@@ -75,7 +75,7 @@ let () =
   let spec=K.Contract_spec.of_string contract |> ok in
   let request : Soundcheck_core.Ir.request =
     {principal=Authenticated "app";action="get";resource="/unused";context=[];source=0l;host="";scheme="";sni="";
-     object_request=Some {namespace="team-a";resource_kind="configmaps";name="settings"}} in
+     object_request=Some {namespace="team-a";resource_kind="configmaps";name="settings"}; network_flow = None} in
   check "resource path is absent in mixed domain"
     (not (Soundcheck_core.Ir.matches (K.Lower.domain spec) request));
   check "canonical resource request stays accepted"

@@ -125,7 +125,7 @@ let request_of (ce : Report.counterexample) : Ir.request =
     source = ce.source_ip;
     host = ce.host;
     scheme = ce.scheme;
-    sni = ce.sni }
+    sni = ce.sni ; network_flow = None}
 
 (* Cross-check the modeled witness using the concrete evaluator, including the
    property's structural route filter. This shares the IR/lowering and does not

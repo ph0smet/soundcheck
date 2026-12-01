@@ -10,6 +10,9 @@ type model = {
   object_request : Ir.object_request option;
       (** Typed coordinates when the observed request has an object; absent for
           legacy HTTP observations or when object presence is false. *)
+  network_flow : Ir.network_flow option;
+      (** Complete typed source/destination Pod, protocol and destination port
+          observation, or [None] when flow coordinates were not observed. *)
   src_ip  : int32;   (** IPv4 source address of the violating request *)
   host    : string;  (** request Host of the violating request *)
   scheme  : string;  (** normalized request scheme *)

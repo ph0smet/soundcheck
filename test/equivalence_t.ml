@@ -26,7 +26,7 @@ let valid_auth_difference before after (witness : Compare.witness) =
       source = model.src_ip;
       host = model.host;
       scheme = model.scheme;
-      sni = model.sni }
+      sni = model.sni ; network_flow = None}
   in
   model.is_anon
   && String.starts_with ~prefix:"/admin" model.path
@@ -494,7 +494,7 @@ assumptions:
       source;
       host = "internal.example";
       scheme = "https";
-      sni = "" }
+      sni = "" ; network_flow = None}
   in
   let scope = Contract_spec.scope_condition network in
   if

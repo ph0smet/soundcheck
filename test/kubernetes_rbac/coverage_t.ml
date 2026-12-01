@@ -53,9 +53,9 @@ let snapshot items=I.json (`O ["apiVersion",`String "v1";"kind",`String "List";"
 let policy s source=K.Lower.policy s (ok (K.Snapshot.of_string source))
 let req ?(subject="app") kind op ns name : Ir.request =
   {principal=Authenticated subject;action=op;resource="";context=[];source=0l;host="";scheme="";sni="";
-   object_request=Some {namespace=ns;resource_kind=kind;name}}
+   object_request=Some {namespace=ns;resource_kind=kind;name}; network_flow = None}
 let url_req ?(subject="app") op path : Ir.request =
-  {principal=Authenticated subject;action=op;resource=path;context=[];source=0l;host="";scheme="";sni="";object_request=None}
+  {principal=Authenticated subject;action=op;resource=path;context=[];source=0l;host="";scheme="";sni="";object_request=None; network_flow = None}
 let eval_resource ?(group="") ?(sub="") raw op ns name =
   `O ["id",`String "r";"username",`String "app";"groups",strings ["operators"];
       "operation",`String op;"apiGroup",`String group;"resource",`String raw;
@@ -66,7 +66,7 @@ let evaluate s row=K.Evaluate.requests s (I.json (`A [row]))
 let outcome=function Report.Proved->"proved"|Violated _->"violated"|Vacuous->"vacuous"|Inconsistent _->"inconsistent"|Unknown _->"unknown"
 let from_ce (ce:Report.counterexample) : Ir.request =
   {principal=Authenticated ce.principal;action=ce.action;resource=ce.path;context=[];source=0l;
-   host="";scheme="";sni="";object_request=ce.object_request}
+   host="";scheme="";sni="";object_request=ce.object_request; network_flow = None}
 let verify label s source expected =
   let r=K.Verify.run s source in
   check (label^": expected "^expected^", got "^outcome r.result) (outcome r.result=expected);

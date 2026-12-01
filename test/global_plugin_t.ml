@@ -33,7 +33,7 @@ let request : Ir.request =
     source = 0l;
     host = "";
     scheme = "http";
-    sni = "" }
+    sni = "" ; network_flow = None}
 
 let () =
   let global_auth = config ~root:"[{name: key-auth}]" () in

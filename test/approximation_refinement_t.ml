@@ -85,7 +85,7 @@ let actual_outcomes ~default left right =
 
 let request : Ir.request =
   { object_request = None; principal = Anonymous; action = "GET"; resource = "/";
-    context = []; source = 0l; host = "example.test"; scheme = "http"; sni = "" }
+    context = []; source = 0l; host = "example.test"; scheme = "http"; sni = "" ; network_flow = None}
 
 (* Deliberately broken controls demonstrate what the independent oracle catches.
    Merely allowing the default too often is still a may overapproximation, so

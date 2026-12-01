@@ -44,7 +44,7 @@ let () =
       source_ip = 0l;
       headers = [];
       object_request = None; identity_groups = None; granting_rules = [];
-      note = "public% access\nexposed" }
+      note = "public% access\nexposed" ; network_flow = None}
   in
   let detailed =
     { (report (Report.Violated counterexample)) with

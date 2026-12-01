@@ -42,7 +42,7 @@ let policy spec source = K.Lower.policy spec (get (K.Snapshot.of_string source))
 let request ?(resource="configmaps") verb ns name : Ir.request =
   {principal=Ir.Authenticated "frontend";action=verb;resource="";context=[];
    source=0l;host="";scheme="";sni="";
-   object_request=Some {namespace=ns;resource_kind=resource;name}}
+   object_request=Some {namespace=ns;resource_kind=resource;name}; network_flow = None}
 let request_json (r:Ir.request) =
   let obj = Option.get r.object_request in
   K.Input.json (`A [`O ["id",`String "one";"username",`String "frontend";

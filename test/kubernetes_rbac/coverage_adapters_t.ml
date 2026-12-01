@@ -122,7 +122,7 @@ let policy source=K.Lower.policy spec (ok (K.Snapshot.of_string source))
 let request_of_json principal action path coordinates : Ir.request =
   {principal=Authenticated principal;action;resource=path;context=[];source=0l;host="";scheme="";sni="";
    object_request=(match coordinates with `Null->None|value->Some {namespace=string "namespace" value;
-     resource_kind=string "resource_kind" value;name=string "name" value})}
+     resource_kind=string "resource_kind" value;name=string "name" value}); network_flow = None}
 let witness value=request_of_json (string "principal" value) (string "action" value)
   (string "path" value) (field "object_request" value)
 let assert_report expected report =

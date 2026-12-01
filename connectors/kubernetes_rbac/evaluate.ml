@@ -27,7 +27,7 @@ let requests spec source = protect (fun () ->
     let request = if not resource_request then begin
       ignore (obj path ["id";"username";"groups";"operation";"resourceRequest";"path"] value);
       {Ir.principal=Ir.Authenticated username;action=verb;resource=string_field path "path" fields;
-       context=[];source=0l;host="";scheme="";sni="";object_request=None}
+       context=[];source=0l;host="";scheme="";sni="";object_request=None; network_flow = None}
     end else begin
     ignore (obj path resource_fields value);
     (* Classify the request before interpreting resource coordinates. URL
@@ -47,7 +47,7 @@ let requests spec source = protect (fun () ->
        name=string_field path "name" fields} in
     let request : Ir.request =
       {principal=Ir.Authenticated username;action=verb;resource="";context=[];
-       source=0l;host="";scheme="";sni="";object_request=Some coordinates} in
+       source=0l;host="";scheme="";sni="";object_request=Some coordinates; network_flow = None} in
     request end in
     if not (Ir.matches (Lower.domain spec) request) then reject path "request is outside the contract's RBAC request domain";
     {id;request}))

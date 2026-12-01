@@ -27,7 +27,7 @@ let request ~scheme ~sni : Ir.request =
     source = 0l;
     host = "";
     scheme;
-    sni }
+    sni ; network_flow = None}
 
 let valid_blocked_authenticated_request policy (ce : Report.counterexample) =
   let request : Ir.request =
@@ -38,7 +38,7 @@ let valid_blocked_authenticated_request policy (ce : Report.counterexample) =
       source = ce.source_ip;
       host = ce.host;
       scheme = ce.scheme;
-      sni = ce.sni }
+      sni = ce.sni ; network_flow = None}
   in
   ce.principal = "authenticated"
   && String.starts_with ~prefix:"/admin" ce.path

@@ -1,0 +1,114 @@
+{
+  "assumptions": {
+    "direct_pod_ip": true,
+    "network_policies_complete": true,
+    "new_connections_only": true,
+    "pods_use_pod_network": true,
+    "topology_complete": true
+  },
+  "clauses": [
+    {
+      "destination_pod": {
+        "namespace": "app",
+        "pod": "db"
+      },
+      "destination_port": 5432,
+      "effect": "must_allow",
+      "name": "required-frontend-db",
+      "protocol": "TCP",
+      "source_pod": {
+        "namespace": "app",
+        "pod": "frontend"
+      }
+    },
+    {
+      "destination_pod": {
+        "namespace": "app",
+        "pod": "db"
+      },
+      "destination_port": 5432,
+      "effect": "must_deny",
+      "name": "forbid-batch-db",
+      "protocol": "TCP",
+      "source_pod": {
+        "namespace": "app",
+        "pod": "batch"
+      }
+    },
+    {
+      "destination_pod": {
+        "namespace": "app",
+        "pod": "db"
+      },
+      "destination_port": 5432,
+      "effect": "must_deny",
+      "name": "forbid-other-frontend-db",
+      "protocol": "TCP",
+      "source_pod": {
+        "namespace": "other",
+        "pod": "frontend"
+      }
+    },
+    {
+      "destination_pod": {
+        "namespace": "app",
+        "pod": "db"
+      },
+      "destination_port": 443,
+      "effect": "must_deny",
+      "name": "forbid-frontend-db-443",
+      "protocol": "TCP",
+      "source_pod": {
+        "namespace": "app",
+        "pod": "frontend"
+      }
+    }
+  ],
+  "kind": "kubernetes-network-policy-contract",
+  "kubernetes_version": "1.34.0",
+  "namespaces": [
+    {
+      "labels": {
+        "project": "soundcheck"
+      },
+      "name": "app"
+    },
+    {
+      "labels": {
+        "project": "soundcheck"
+      },
+      "name": "other"
+    }
+  ],
+  "pods": [
+    {
+      "labels": {
+        "role": "frontend"
+      },
+      "name": "frontend",
+      "namespace": "app"
+    },
+    {
+      "labels": {
+        "role": "batch"
+      },
+      "name": "batch",
+      "namespace": "app"
+    },
+    {
+      "labels": {
+        "role": "db"
+      },
+      "name": "db",
+      "namespace": "app"
+    },
+    {
+      "labels": {
+        "role": "frontend"
+      },
+      "name": "frontend",
+      "namespace": "other"
+    }
+  ],
+  "schema_version": 1
+}

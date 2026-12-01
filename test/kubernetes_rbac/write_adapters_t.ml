@@ -96,7 +96,7 @@ let witness_request witness : Ir.request =
   let object_ = field "object_request" witness in
   {principal=Authenticated (string "principal" witness);action=string "action" witness;
    resource="";context=[];source=0l;host="";scheme="";sni="";
-   object_request=Some {namespace=string "namespace" object_;resource_kind=string "resource_kind" object_;name=string "name" object_}}
+   object_request=Some {namespace=string "namespace" object_;resource_kind=string "resource_kind" object_;name=string "name" object_}; network_flow = None}
 let assert_witness spec ?before ~after report =
   if string "result" report="violated" then begin
     let witness = field "counterexample" report in
@@ -139,7 +139,7 @@ let saved_model value : Solve.model =
    object_request=Some {namespace=string "namespace" object_;resource_kind=string "resource_kind" object_;name=string "name" object_};
    src_ip=(ok (Cidr.parse (string "source_ip" value))).base;host=string "host" value;
    scheme=string "scheme" value;sni=string "sni" value;
-   headers=List.map (fun item -> string "name" item,string "value" item) (array "headers" value)}
+   headers=List.map (fun item -> string "name" item,string "value" item) (array "headers" value); network_flow = None}
 let assert_evidence directory spec ?before ~after stdout =
   let version=K.Contract_spec.version spec in
   let artifact metadata =

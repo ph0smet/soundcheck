@@ -15,6 +15,15 @@ type object_request = {
 
 type object_field = Object_namespace | Object_kind | Object_name
 
+type network_endpoint = { namespace : string; pod : string }
+type network_protocol = Tcp | Udp
+type network_flow = {
+  source_pod : network_endpoint;
+  destination_pod : network_endpoint;
+  protocol : network_protocol;
+  destination_port : int;
+}
+
 type request = {
   principal : principal;
   action    : action;
@@ -25,6 +34,7 @@ type request = {
   scheme    : string;  (* normalized request scheme, e.g. http / https *)
   sni       : string;  (* TLS server name, empty when absent *)
   object_request : object_request option;
+  network_flow : network_flow option;
 }
 
 type decision = Allow | Deny
@@ -43,6 +53,12 @@ type condition =
   | Object_equal of object_field * object_field
   | Object_matches of object_field * Regex.t
   | Object_length_at_most of object_field * int
+  | Has_network_flow
+  | Flow_source_is of network_endpoint
+  | Flow_destination_is of network_endpoint
+  | Flow_protocol_is of network_protocol
+  | Flow_destination_port_is of int
+  | Flow_destination_port_between of int * int
   | Source_in   of Cidr.t
   | Host_matches of Regex.t
   | Scheme_is of string
@@ -133,6 +149,19 @@ let rec matches (c : condition) (r : request) : bool =
     Option.fold ~none:false
       ~some:(fun object_request -> String.length (object_value field object_request) <= limit)
       r.object_request
+  | Has_network_flow -> Option.is_some r.network_flow
+  | Flow_source_is endpoint ->
+    Option.fold ~none:false ~some:(fun flow -> flow.source_pod = endpoint) r.network_flow
+  | Flow_destination_is endpoint ->
+    Option.fold ~none:false ~some:(fun flow -> flow.destination_pod = endpoint) r.network_flow
+  | Flow_protocol_is protocol ->
+    Option.fold ~none:false ~some:(fun flow -> flow.protocol = protocol) r.network_flow
+  | Flow_destination_port_is port ->
+    Option.fold ~none:false ~some:(fun flow -> flow.destination_port = port) r.network_flow
+  | Flow_destination_port_between (low, high) ->
+    Option.fold ~none:false
+      ~some:(fun flow -> low <= flow.destination_port && flow.destination_port <= high)
+      r.network_flow
   | Source_in c -> Cidr.contains c r.source
   | Host_matches re -> Regex.matches_full re r.host
   | Scheme_is scheme -> r.scheme = scheme

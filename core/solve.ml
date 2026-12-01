@@ -4,6 +4,7 @@ type model = {
   is_anon : bool;
   principal_name : string option;
   object_request : Ir.object_request option;
+  network_flow : Ir.network_flow option;
   src_ip  : int32;
   host    : string;
   scheme  : string;
@@ -118,6 +119,45 @@ let model bindings =
       if present then Some coordinates else None
     end
   in
+  let network_flow =
+    let fields =
+      [ "has_network_flow"; "flow_source_namespace"; "flow_source_pod";
+        "flow_destination_namespace"; "flow_destination_pod";
+        "flow_protocol"; "flow_destination_port" ]
+    in
+    if not (List.exists (fun field -> List.mem_assoc field bindings) fields) then None
+    else begin
+      (* Decode a complete typed observation. A partial or malformed witness
+         becomes Unknown through the solver response boundary. *)
+      let present = boolean "has_network_flow" in
+      let source_namespace = string "flow_source_namespace" in
+      let source_pod = string "flow_source_pod" in
+      let destination_namespace = string "flow_destination_namespace" in
+      let destination_pod = string "flow_destination_pod" in
+      let protocol = string "flow_protocol" in
+      let port =
+        match List.assoc_opt "flow_destination_port" bindings with
+        | Some (Atom text) ->
+          (match int_of_string_opt text with Some port -> port | None -> malformed "flow_destination_port")
+        | _ -> malformed "flow_destination_port"
+      in
+      if not present then begin
+        if source_namespace <> "" || source_pod <> "" || destination_namespace <> ""
+           || destination_pod <> "" || protocol <> "" || port <> 0 then
+          malformed "absent network flow";
+        None
+      end else begin
+        let protocol = match protocol with
+          | "TCP" -> Ir.Tcp
+          | "UDP" -> Ir.Udp
+          | _ -> malformed "flow_protocol" in
+        if port < 1 || port > 65535 then malformed "flow_destination_port";
+        Some Ir.{ source_pod = { namespace = source_namespace; pod = source_pod };
+                  destination_pod = { namespace = destination_namespace; pod = destination_pod };
+                  protocol; destination_port = port }
+      end
+    end
+  in
   let headers =
     List.filter_map
       (fun (name, _) ->
@@ -144,7 +184,7 @@ let model bindings =
   (* Validation of the lifted request against its obligation remains separate
      from faithful model-value decoding. *)
   { path = string "path"; method_ = string "method"; is_anon = boolean "is_anon";
-    principal_name; object_request;
+    principal_name; object_request; network_flow;
     src_ip; host = string "host"; scheme = string "scheme"; sni = string "sni";
     headers }
 

@@ -81,7 +81,7 @@ let () =
          source = ce.source_ip;
          host = ce.host;
          scheme = ce.scheme;
-         sni = ce.sni }
+         sni = ce.sni ; network_flow = None}
      in
      let policy : Ir.policy =
        { request_domain = True; rules = []; default = Deny }

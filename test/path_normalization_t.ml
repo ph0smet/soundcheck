@@ -139,7 +139,7 @@ let () =
       source = 0l;
       host = "";
       scheme = "http";
-      sni = "" }
+      sni = "" ; network_flow = None}
   in
   let allow_by_default : Ir.policy =
     { request_domain = Path_normalization.request_domain;

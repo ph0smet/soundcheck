@@ -16,7 +16,7 @@ let witness : Report.counterexample =
    object_request=Some {namespace="payments";resource_kind="secrets";name="db-password"};
    identity_groups=Some ["system:authenticated";"quoted\"group\n"];
    granting_rules=["RoleBinding/payments/extra -> ClusterRole/secret-reader/rules/0"];
-   note="RBAC grants the forbidden request"}
+   note="RBAC grants the forbidden request"; network_flow = None}
 
 let report clause : Report.t =
   {result=Violated witness;property_name="rbac-access";property_description="access";
