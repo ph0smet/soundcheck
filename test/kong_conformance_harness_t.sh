@@ -88,6 +88,20 @@ expect_line() {
   fi
 }
 
+soundcheck_case=invalid-target-version
+soundcheck_bad_target_status=0
+PATH="$soundcheck_test_bin:$PATH" \
+  SOUNDCHECK_KONG_TARGET_VERSION=3.9.4 \
+  SOUNDCHECK_HARNESS_TEST_CASE="$soundcheck_case" \
+  SOUNDCHECK_HARNESS_TEST_LOG="$soundcheck_test_dir/bad-target.commands" \
+  bash "$soundcheck_test_repo/bench/kong/conformance/run.sh" \
+  >"$soundcheck_test_dir/bad-target.stdout" \
+  2>"$soundcheck_test_dir/bad-target.stderr" || soundcheck_bad_target_status=$?
+[[ "$soundcheck_bad_target_status" -eq 2 ]] || fail 'unsupported target did not fail at selection'
+[[ ! -e "$soundcheck_test_dir/bad-target.commands" ]] || fail 'unsupported target invoked external tools'
+expect_contains "$soundcheck_test_dir/bad-target.stderr" 'Unsupported Kong conformance target version: 3.9.4'
+printf '[ok] harness target selection: invalid version\n'
+
 soundcheck_first_id="$(printf '%064d' 1)"
 for soundcheck_case in collision startup readiness timeout malformed-response malformed-model \
     mismatch model-mismatch matching-wrong status-mismatch oracle-failure silent-downgrade \
@@ -102,6 +116,7 @@ for soundcheck_case in collision startup readiness timeout malformed-response ma
     printf '' > "$soundcheck_test_repo/bench/kong/conformance/probes.tsv"
   fi
   PATH="$soundcheck_test_bin:$PATH" \
+    SOUNDCHECK_KONG_TARGET_VERSION="$(if [[ "$soundcheck_case" == success ]]; then printf 3.9.5; else printf 3.9.3; fi)" \
     SOUNDCHECK_HARNESS_TEST_CASE="$soundcheck_case" \
     SOUNDCHECK_HARNESS_TEST_LOG="$soundcheck_log" \
     bash "$soundcheck_test_repo/bench/kong/conformance/run.sh" \
@@ -170,6 +185,7 @@ for soundcheck_case in collision startup readiness timeout malformed-response ma
       expect_contains "$soundcheck_stderr" 'Model oracle failed [traditional/routing/fixture-routing]'
       ;;
     success)
+      expect_contains "$soundcheck_log" 'kong:3.9.5@sha256:e9b87ddd0e6087792586e2cbba5ce91eadcbdd3d3673249aa4606f7207408c0d'
       [[ "$(grep -c '^ok \[traditional/' "$soundcheck_stdout")" -eq 98 ]] || \
         fail 'traditional flavor did not complete all 98 fixture checks'
       [[ "$(grep -c '^ok \[traditional_compatible/' "$soundcheck_stdout")" -eq 97 ]] || \

@@ -105,6 +105,44 @@ jobs:
           path: ${{ runner.temp }}/kong-conformance.log
           retention-days: 7
 
+  kong-conformance-395:
+    name: Kong conformance (3.9.5)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install conformance dependencies
+        run: sudo apt-get update && sudo apt-get install -y z3 curl
+
+      - name: Set up OCaml
+        uses: ocaml/setup-ocaml@v3
+        with:
+          ocaml-compiler: "5"
+
+      - name: Install OCaml dependencies
+        run: opam install --yes dune yaml
+
+      # This hosted runner is distinct from the 3.9.3 job's host. The harness
+      # pins the 3.9.5 image digest and runs both router flavors sequentially.
+      - name: Run pinned Kong 3.9.5 conformance
+        shell: bash
+        env:
+          SOUNDCHECK_KONG_TARGET_VERSION: 3.9.5
+        run: |
+          set -o pipefail
+          bash scripts/check.sh conformance 2>&1 | tee "${RUNNER_TEMP}/kong-conformance-3.9.5.log"
+
+      - name: Retain 3.9.5 conformance output
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kong-conformance-3.9.5-logs
+          path: ${{ runner.temp }}/kong-conformance-3.9.5.log
+          retention-days: 7
+
   rbac-conformance:
     name: Kubernetes RBAC conformance (1.34.0)
     runs-on: ubuntu-24.04

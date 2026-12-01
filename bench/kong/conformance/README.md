@@ -51,6 +51,12 @@ Docker is intentionally not part of `dune test`. Run the harness locally with:
 bash scripts/check.sh conformance
 ```
 
+To run the same authored matrix against the separately pinned Kong OSS 3.9.5
+image, set `SOUNDCHECK_KONG_TARGET_VERSION=3.9.5` for that invocation. The
+default remains 3.9.3. Any other value fails before starting Docker. A 3.9.5
+matrix pass is target evidence; the planned frozen verification selection uses
+its own versioned contract and assurance profile.
+
 For focused edit loops, `bash bench/kong/conformance/run.sh` accepts `routing`,
 `auth`, `supported` (paths, mixed, reducer, category, hosts, sni, acl baseline),
 `paths`, `sni`, `acl`, or `boundaries`.

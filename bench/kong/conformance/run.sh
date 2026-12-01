@@ -3,7 +3,19 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../../.." && pwd)"
-KONG_IMAGE="kong:3.9.3@sha256:ca71c5591eabaf18de96d26b7eed5e2fdb590dac141e467a779c38017e5bdf81"
+KONG_TARGET_VERSION="${SOUNDCHECK_KONG_TARGET_VERSION:-3.9.3}"
+case "$KONG_TARGET_VERSION" in
+  3.9.3)
+    KONG_IMAGE="kong:3.9.3@sha256:ca71c5591eabaf18de96d26b7eed5e2fdb590dac141e467a779c38017e5bdf81"
+    ;;
+  3.9.5)
+    KONG_IMAGE="kong:3.9.5@sha256:e9b87ddd0e6087792586e2cbba5ce91eadcbdd3d3673249aa4606f7207408c0d"
+    ;;
+  *)
+    echo "Unsupported Kong conformance target version: $KONG_TARGET_VERSION" >&2
+    exit 2
+    ;;
+esac
 CONTAINER_ID=""
 MATRIX="${1:-all}"
 EXACT_COUNT=0
