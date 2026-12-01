@@ -1,0 +1,7 @@
+_format_version: "3.0"
+services:
+  - name: admin-upstream
+    url: http://127.0.0.1:8001/status
+    routes:
+      - name: admin
+        paths: [/admin]

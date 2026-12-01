@@ -22,7 +22,15 @@ val pattern_of : string -> string
 val findings : Ast.config -> finding list
 (** Every path outside the supported fragment, in service-then-route order. *)
 
-val check : ?allow_acl:bool -> Ast.config -> (unit, string) result
+val supported_compatible_wildcard : string -> bool
+(** The bounded one-edge wildcard syntax supported by the compatible profile. *)
+
+val supported_target_sni : Target.t -> string -> bool
+(** Conservative target-schema subset for every route SNI. *)
+
+(** Pinned traditional-route exact-SNI load boundary for the shared v11 profile. *)
+
+val check : ?target:Target.t -> ?allow_acl:bool -> Ast.config -> (unit, string) result
 (** [Ok ()] if the whole config is inside the supported fragment, otherwise
     [Error reason] naming top-level routing, the first unsupported plugin scope,
     or every offending regex route. [allow_acl] is used only after the v2

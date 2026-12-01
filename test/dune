@@ -16,6 +16,33 @@
  (name regex_boundary_t)
  (libraries soundcheck_core soundcheck_kong))
 
+(test
+ (name kong_target_t)
+ (modules kong_target_t)
+ (libraries soundcheck_core soundcheck_kong))
+
+(rule
+ (alias runtest)
+ (deps kong_target_adapters_t.sh
+       fixtures/kong_targets/contract.yaml
+       fixtures/kong_targets/secure.yaml
+       fixtures/kong_targets/unsafe.yaml
+       fixtures/kong_targets/sni-contract.yaml
+       fixtures/kong_targets/secure-sni.yaml
+       fixtures/kong_targets/unsafe-sni.yaml
+       fixtures/kong_targets/acl-contract.yaml
+       ../bench/kong/conformance/acl.yaml)
+ (action
+  (run bash %{dep:kong_target_adapters_t.sh} %{exe:../cli/main.exe}
+       %{dep:fixtures/kong_targets/contract.yaml}
+       %{dep:fixtures/kong_targets/secure.yaml}
+       %{dep:fixtures/kong_targets/unsafe.yaml}
+       %{dep:fixtures/kong_targets/sni-contract.yaml}
+       %{dep:fixtures/kong_targets/secure-sni.yaml}
+       %{dep:fixtures/kong_targets/unsafe-sni.yaml}
+       %{dep:fixtures/kong_targets/acl-contract.yaml}
+       %{dep:../bench/kong/conformance/acl.yaml})))
+
 ; Unit tests for CIDR parsing/membership — pure logic, gated by `dune test`.
 (test
  (name cidr_t)

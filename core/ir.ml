@@ -63,6 +63,8 @@ type condition =
   | Host_matches of Regex.t
   | Scheme_is of string
   | Sni_is of string
+  | Sni_prefix of string
+  | Sni_suffix of string
   | Header_has of string * string
   | Not of condition
   | And of condition list
@@ -166,6 +168,8 @@ let rec matches (c : condition) (r : request) : bool =
   | Host_matches re -> Regex.matches_full re r.host
   | Scheme_is scheme -> r.scheme = scheme
   | Sni_is sni -> r.sni = sni
+  | Sni_prefix prefix -> String.starts_with ~prefix r.sni
+  | Sni_suffix suffix -> String.ends_with ~suffix r.sni
   | Header_has (name, value) ->
     List.exists
       (fun (candidate_name, candidate_value) ->

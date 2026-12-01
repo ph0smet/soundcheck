@@ -1,0 +1,19 @@
+schema_version: 3
+kind: consumer-acl-access
+scope:
+  path_prefix: /inventory
+  method: GET
+target:
+  edition: oss
+  version: '3.9.5'
+  router_flavor: traditional_compatible
+identities:
+  complete: true
+  consumers:
+    - username: alice
+      groups: [readers]
+    - username: bob
+      groups: [guests]
+allowed_consumers: [alice]
+assumptions:
+  credential_identity: externally-enforced

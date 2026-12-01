@@ -4,10 +4,11 @@ open Soundcheck_kong
 let ok = function Ok value -> value | Error message -> failwith message
 let check label condition = if not condition then failwith label
 
-let artifact ?(extras = "") ?(method_ = "GET") prefixes =
+let artifact ?(extras = "") ?(method_ = "GET") ?(with_host = true) prefixes =
+  let host = if with_host then "  host: API.EXAMPLE\n" else "" in
   Printf.sprintf
-    "schema_version: 1\nkind: protected-prefix-with-public-exceptions\nscope:\n  path_prefix: /api\n  method: %s\n  host: API.EXAMPLE\n  public_path_prefixes: %s\n%s"
-    method_ prefixes extras
+    "schema_version: 1\nkind: protected-prefix-with-public-exceptions\nscope:\n  path_prefix: /api\n  method: %s\n%s  public_path_prefixes: %s\n%s"
+    method_ host prefixes extras
 
 let spec = ok (Contract_spec.parse_string (artifact "[/api/status, /api/health]"))
 let property = Contract_spec.to_property spec
@@ -103,7 +104,9 @@ let () =
         paths: [/outside]
         methods: [GET]
 |} in
-  let comparison_spec = { spec with host = None } in
+  let comparison_spec =
+    ok (Contract_spec.parse_string (artifact ~with_host:false "[/api/status, /api/health]"))
+  in
   let before = config ~protected:"" ~host:"" ~extra:out () in
   let after = config ~host:"" ~extra:out () in
   let valid = ok (Compare.run_repair ~contract:comparison_spec before after) in

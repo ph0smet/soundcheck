@@ -27,15 +27,23 @@ type kind =
       credential_identity : credential_identity;
     }
       (** Complete named Consumer/group map under the explicit external
-          credential-identity assumption. Available only in schema version 2. *)
+          credential-identity assumption. Available in schema version 2 or
+          target-pinned schema version 3. *)
 
-type t = {
+type t = private {
   schema_version : int;
   kind           : kind;
   path_prefix    : string;
   method_        : string option;
   host           : string option;
+  scheme         : string option;
+  sni            : string option;
+  target         : Target.t option;
 }
+(** Readable fields expose the parsed frozen scope and identity. Constructing
+    or updating this record outside the strict artifact parser is disallowed:
+    a fabricated schema-3 record could otherwise omit its required target and
+    send typed repair through the shared legacy profile. *)
 
 val kind_name : kind -> string
 

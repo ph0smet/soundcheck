@@ -6,8 +6,8 @@ open Soundcheck_core
 (* A candidate must satisfy the actual modeled routing/guard relation, including
    method, host, headers, SNI, strict precedence and the property's structural
    filter. A path-only AST search can name a route that cannot serve the witness. *)
-let offending_rule ~reach_via (cfg : Ast.config) (model : Solve.model) =
-  let policy = Lower.to_policy cfg in
+let offending_rule ?target ~reach_via (cfg : Ast.config) (model : Solve.model) =
+  let policy = Lower.to_policy ?target cfg in
   let request = Witness.request_of_model model in
   if not (Ir.matches policy.request_domain request) then None
   else
@@ -82,7 +82,7 @@ let consumer_identity ?(named_consumer = false) (cfg : Ast.config) (m : Solve.mo
    contract (and every adapter over it) is actionable in the user's own terms.
    [reach_via] selects the eligible rule and [missing] explains the property, so
    the same lift serves different properties (auth vs rate-limiting). *)
-let counterexample ?(reach_via = fun _ -> true) ?(missing = modeled_allowance)
+let counterexample ?target ?(reach_via = fun _ -> true) ?(missing = modeled_allowance)
     ?(show_source = false) ?(named_consumer = false) (cfg : Ast.config) (m : Solve.model) :
     Report.counterexample =
   let principal, identity_groups, identity_note = consumer_identity ~named_consumer cfg m in
@@ -98,7 +98,7 @@ let counterexample ?(reach_via = fun _ -> true) ?(missing = modeled_allowance)
   let meth = method_human m.method_ in
   let headers = headers_note m.headers in
   let transport = transport_note m in
-  let candidate = offending_rule ~reach_via cfg m in
+  let candidate = offending_rule ?target ~reach_via cfg m in
   let route = Option.map (fun (rule : Ir.rule) -> rule.id) candidate in
   let service = Option.bind route (service_of_route cfg) in
   let via =

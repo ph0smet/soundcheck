@@ -45,6 +45,11 @@ type property =
       identities : Consumer_acl.identity list;
       allowed_consumers : string list;
     }
+  | Transport_scope of {
+      base : property;
+      scheme : string option;
+      sni : string option;
+    }
       (** schema-v2 frozen complete identity mapping and named ACL access *)
 
 (* Shared by the artifact reader and the typed API, so callers cannot bypass the
@@ -66,7 +71,7 @@ let validate_public_path_prefixes ~path_prefix prefixes =
         Error (Printf.sprintf "public path prefix %S must be strictly inside %S" prefix path_prefix)
       | None -> Ok ()
 
-let request_scope ~path_prefix ~method_ ~host =
+let request_scope ~scheme ~sni ~path_prefix ~method_ ~host =
   Ir.And
     ([ Ir.Path_prefix path_prefix ]
      @ Option.to_list (Option.map (fun method_ -> Ir.Method_is method_) method_)
@@ -74,17 +79,21 @@ let request_scope ~path_prefix ~method_ ~host =
          (Option.map
             (fun host ->
               Ir.Host_matches (Regex.Lit (String.lowercase_ascii host)))
-            host))
+            host)
+     @ Option.to_list (Option.map (fun scheme -> Ir.Scheme_is scheme) scheme)
+     @ Option.to_list (Option.map (fun sni -> Ir.Sni_is sni) sni))
 
-let scope_description ~path_prefix ~method_ ~host =
+let scope_description ~scheme ~sni ~path_prefix ~method_ ~host =
   String.concat ", "
     ([ "path prefix " ^ path_prefix ]
      @ Option.to_list (Option.map (fun method_ -> "method " ^ method_) method_)
-     @ Option.to_list (Option.map (fun host -> "host " ^ host) host))
+     @ Option.to_list (Option.map (fun host -> "host " ^ host) host)
+     @ Option.to_list (Option.map (fun scheme -> "scheme " ^ scheme) scheme)
+     @ Option.to_list (Option.map (fun sni -> "SNI " ^ sni) sni))
 
-let authenticated_access_contract ~path_prefix ~method_ ~host : Contract.t =
-  let scope = request_scope ~path_prefix ~method_ ~host in
-  let scope_description = scope_description ~path_prefix ~method_ ~host in
+let authenticated_access_contract_transport ~scheme ~sni ~path_prefix ~method_ ~host : Contract.t =
+  let scope = request_scope ~scheme ~sni ~path_prefix ~method_ ~host in
+  let scope_description = scope_description ~scheme ~sni ~path_prefix ~method_ ~host in
   { Contract.name = "authenticated-access";
     description =
       "Anonymous requests must be denied and authenticated requests allowed for "
@@ -98,10 +107,10 @@ let authenticated_access_contract ~path_prefix ~method_ ~host : Contract.t =
             ("Authenticated requests are allowed for " ^ scope_description)
           (Ir.And [ scope; Ir.Requires_auth ]) ] }
 
-let network_restricted_access_contract ~path_prefix ~method_ ~host
+let network_restricted_access_contract_transport ~scheme ~sni ~path_prefix ~method_ ~host
     ~trusted_cidr : Contract.t =
-  let scope = request_scope ~path_prefix ~method_ ~host in
-  let scope_description = scope_description ~path_prefix ~method_ ~host in
+  let scope = request_scope ~scheme ~sni ~path_prefix ~method_ ~host in
+  let scope_description = scope_description ~scheme ~sni ~path_prefix ~method_ ~host in
   let trusted = Cidr.to_string trusted_cidr in
   { Contract.name = "network-restricted-access";
     description =
@@ -121,9 +130,9 @@ let network_restricted_access_contract ~path_prefix ~method_ ~host
                scope_description)
           (Ir.And [ scope; Ir.Source_in trusted_cidr; Ir.Requires_auth ]) ] }
 
-let protected_prefix_contract ~path_prefix ~method_ ~host ~public_path_prefixes : Contract.t =
-  let scope = request_scope ~path_prefix ~method_ ~host in
-  let description = scope_description ~path_prefix ~method_ ~host in
+let protected_prefix_contract_transport ~scheme ~sni ~path_prefix ~method_ ~host ~public_path_prefixes : Contract.t =
+  let scope = request_scope ~scheme ~sni ~path_prefix ~method_ ~host in
+  let description = scope_description ~scheme ~sni ~path_prefix ~method_ ~host in
   let prefixes = List.sort String.compare public_path_prefixes in
   let public = Ir.Or (List.map (fun prefix -> Ir.Path_prefix prefix) prefixes) in
   { Contract.name = "protected-prefix-with-public-exceptions";
@@ -143,9 +152,9 @@ let protected_prefix_contract ~path_prefix ~method_ ~host ~public_path_prefixes 
               (Ir.And [ scope; Ir.Is_anonymous; Ir.Path_prefix prefix ]))
           prefixes }
 
-let consumer_acl_contract ~path_prefix ~method_ ~host ~allowed_consumers : Contract.t =
-  let scope = request_scope ~path_prefix ~method_ ~host in
-  let description = scope_description ~path_prefix ~method_ ~host in
+let consumer_acl_contract_transport ~scheme ~sni ~path_prefix ~method_ ~host ~allowed_consumers : Contract.t =
+  let scope = request_scope ~scheme ~sni ~path_prefix ~method_ ~host in
+  let description = scope_description ~scheme ~sni ~path_prefix ~method_ ~host in
   let allowed = Ir.Or (List.map (fun name -> Ir.Principal_is name) allowed_consumers) in
   { Contract.name = "consumer-acl-access";
     description =
@@ -166,6 +175,25 @@ let consumer_acl_contract ~path_prefix ~method_ ~host ~allowed_consumers : Contr
               (Ir.And [ scope; Ir.Principal_is name ]))
           allowed_consumers }
 
+(* Keep the existing typed connector helpers available with their original
+   all-scheme/all-SNI scope; schema-3 transport is selected only by its frozen
+   contract. *)
+let authenticated_access_contract ~path_prefix ~method_ ~host =
+  authenticated_access_contract_transport ~scheme:None ~sni:None
+    ~path_prefix ~method_ ~host
+
+let network_restricted_access_contract ~path_prefix ~method_ ~host ~trusted_cidr =
+  network_restricted_access_contract_transport ~scheme:None ~sni:None
+    ~path_prefix ~method_ ~host ~trusted_cidr
+
+let protected_prefix_contract ~path_prefix ~method_ ~host ~public_path_prefixes =
+  protected_prefix_contract_transport ~scheme:None ~sni:None
+    ~path_prefix ~method_ ~host ~public_path_prefixes
+
+let consumer_acl_contract ~path_prefix ~method_ ~host ~allowed_consumers =
+  consumer_acl_contract_transport ~scheme:None ~sni:None
+    ~path_prefix ~method_ ~host ~allowed_consumers
+
 (* The core property template plus the connector lift that explains its
    counterexample in Kong's own vocabulary. The lift uses the same structural
    [reach_via] predicate and complete modeled winner/guard checks as the query.
@@ -173,18 +201,18 @@ let consumer_acl_contract ~path_prefix ~method_ ~host ~allowed_consumers : Contr
    [None] for no-shadowed-routes: it is not a single query over requests and so
    has no {!Property.t}. Returning an option rather than raising keeps the
    distinction visible to the type checker instead of deferring it to runtime. *)
-let resolve (cfg : Ast.config) :
+let resolve ?target (cfg : Ast.config) :
     property -> (Property.t * (Solve.model -> Report.counterexample)) option =
   function
   | No_anonymous_access path_prefix ->
     Some
       ( Property.no_anonymous_access ~path_prefix,
-        fun m -> Lift.counterexample cfg m )
+        fun m -> Lift.counterexample ?target cfg m )
   | Rate_limit_on_public ->
     Some
       ( Property.rate_limit_on_public,
         fun m ->
-          Lift.counterexample
+          Lift.counterexample ?target
             ~reach_via:Property.rate_limit_on_public.reach_via
             ~missing:
               "modeled general request-rate limiting does not cover this request."
@@ -194,7 +222,7 @@ let resolve (cfg : Ast.config) :
     Some
       ( property,
         fun m ->
-          Lift.counterexample
+          Lift.counterexample ?target
             ~reach_via:property.reach_via
             ~show_source:true
             ~missing:
@@ -204,6 +232,7 @@ let resolve (cfg : Ast.config) :
   | Network_restricted_access _ -> None
   | Protected_prefix_with_public_exceptions _ -> None
   | Consumer_acl_access _ -> None
+  | Transport_scope _ -> None
   | No_shadowed_routes -> None
 
 let report_clause (clause : Contract.clause) : Report.clause =
@@ -214,7 +243,7 @@ let report_clause (clause : Contract.clause) : Report.clause =
        | Contract.Must_deny _ -> Report.Must_deny
        | Contract.Must_allow _ -> Report.Must_allow) }
 
-let report_assurance ?(acl = false) (assessment : Assurance.assessment) : Report.assurance =
+let report_assurance ?target ?(acl = false) (assessment : Assurance.assessment) : Report.assurance =
   let status =
     match assessment.status with
     | Assurance.Within_profile -> Report.Within_profile
@@ -230,7 +259,8 @@ let report_assurance ?(acl = false) (assessment : Assurance.assessment) : Report
           detail = finding.detail })
       assessment.findings
   in
-  { profile = (Assurance.selected_profile ~acl).id; status; findings }
+  { profile = (Assurance.selected_profile_for_target ?target ~acl ()).id;
+    status; findings }
 
 let contract_outcome ?(show_source = false) ?(named_consumer = false) ~lift_denied cfg policy :
     Contract_verify.result -> Report.outcome * Report.clause option = function
@@ -316,8 +346,25 @@ let run_shadowing ?z3 ?emit_smt (cfg : Ast.config) (policy : Ir.policy) :
 (* The trace is absent for legacy properties and configs rejected before
    lowering. In particular, unsupported configs never acquire invented queries
    just to populate an evidence bundle. *)
-let run_with_trace ?z3 ?emit_smt ~(property : property) (config : string) :
+let run_with_trace ?z3 ?emit_smt ?target ~(property : property) (config : string) :
     (Report.t * Contract_verify.trace_entry list option, string) result =
+  let scoped, property, scheme, sni =
+    match property with
+    | Transport_scope { base; scheme; sni } -> (true, base, scheme, sni)
+    | other -> (false, other, None, None)
+  in
+  let transport_supported =
+    not scoped
+    || (Option.is_some target && scheme = Some "https"
+        && (match sni with None -> true | Some value -> Target.valid_exact_sni value)
+        && (match property with
+            | Authenticated_access _ | Network_restricted_access _
+            | Protected_prefix_with_public_exceptions _ | Consumer_acl_access _ -> true
+            | _ -> false))
+  in
+  if not transport_supported then
+    Error "transport scope requires a target and canonical HTTPS SNI scope on a paired contract"
+  else
   let property_scope =
     match property with
     | No_anonymous_access path_prefix
@@ -325,6 +372,7 @@ let run_with_trace ?z3 ?emit_smt ~(property : property) (config : string) :
     | Network_restricted_access { path_prefix; _ }
     | Protected_prefix_with_public_exceptions { path_prefix; _ } -> Some path_prefix
     | Consumer_acl_access { path_prefix; _ } -> Some path_prefix
+    | Transport_scope _ -> None
     | Rate_limit_on_public | No_shadowed_routes | Admin_api_not_reachable _ -> None
   in
   match property_scope with
@@ -349,37 +397,39 @@ let run_with_trace ?z3 ?emit_smt ~(property : property) (config : string) :
      | Error _ as error -> error
      | Ok () ->
     let acl = match property with Consumer_acl_access _ -> true | _ -> false in
-    let assurance = report_assurance ~acl (Assurance.assess ~acl cfg) in
+    let assurance =
+      report_assurance ?target ~acl (Assurance.assess ?target ~acl cfg)
+    in
     let contract, show_source, lift_denied =
       match property with
       | Authenticated_access { path_prefix; method_; host } ->
-        ( Some (authenticated_access_contract ~path_prefix ~method_ ~host),
+        ( Some (authenticated_access_contract_transport ~scheme ~sni ~path_prefix ~method_ ~host),
           false,
-          Lift.counterexample cfg )
+          Lift.counterexample ?target cfg )
       | Network_restricted_access
           { path_prefix; method_; host; trusted_cidr } ->
         ( Some
-            (network_restricted_access_contract ~path_prefix ~method_ ~host
+            (network_restricted_access_contract_transport ~scheme ~sni ~path_prefix ~method_ ~host
                ~trusted_cidr),
           true,
-          Lift.counterexample ~show_source:true
+          Lift.counterexample ?target ~show_source:true
             ~missing:
               "the selected route does not enforce the frozen trusted-network boundary."
             cfg )
       | Protected_prefix_with_public_exceptions
           { path_prefix; method_; host; public_path_prefixes } ->
-        ( Some (protected_prefix_contract ~path_prefix ~method_ ~host ~public_path_prefixes),
+        ( Some (protected_prefix_contract_transport ~scheme ~sni ~path_prefix ~method_ ~host ~public_path_prefixes),
           false,
-          Lift.counterexample cfg )
+          Lift.counterexample ?target cfg )
       | Consumer_acl_access
           { path_prefix; method_; host; allowed_consumers; _ } ->
-        ( Some (consumer_acl_contract ~path_prefix ~method_ ~host ~allowed_consumers),
+        ( Some (consumer_acl_contract_transport ~scheme ~sni ~path_prefix ~method_ ~host ~allowed_consumers),
           false,
-          Lift.counterexample
+          Lift.counterexample ?target
             ~named_consumer:true
             ~missing:"the selected route does not enforce the frozen Consumer/ACL allow set; credential identity is an external assumption."
             cfg )
-      | _ -> (None, false, Lift.counterexample cfg)
+      | _ -> (None, false, Lift.counterexample ?target cfg)
     in
     if Option.is_some contract && Option.is_some emit_smt then
       Error "--emit-smt is not yet supported for multi-query contracts"
@@ -388,7 +438,7 @@ let run_with_trace ?z3 ?emit_smt ~(property : property) (config : string) :
       match contract with
       | Some contract -> (contract.Contract.name, contract.description)
       | None ->
-        (match resolve cfg property with
+        (match resolve ?target cfg property with
          | Some (prop, _) -> (prop.name, prop.description)
          | None -> (Shadowing.name, Shadowing.description))
       in
@@ -409,13 +459,13 @@ let run_with_trace ?z3 ?emit_smt ~(property : property) (config : string) :
       let (outcome, clause), trace =
       (* Check the decidability boundary BEFORE encoding: a config outside the
          supported fragment must report [unknown], never a quiet pass. *)
-      match Fragment.check ~allow_acl:acl cfg with
+      match Fragment.check ?target ~allow_acl:acl cfg with
       | Error reason -> ((Report.Unknown reason, None), None)
       | Ok () ->
         (match acl_boundary with
          | Error reason -> ((Report.Unknown reason, None), None)
          | Ok () ->
-        let policy = Lower.to_policy cfg in
+        let policy = Lower.to_policy ?target cfg in
         match contract with
         | Some contract ->
           let outcome, trace =
@@ -424,7 +474,7 @@ let run_with_trace ?z3 ?emit_smt ~(property : property) (config : string) :
           (outcome, Some trace)
         | None ->
           let outcome =
-            match resolve cfg property with
+            match resolve ?target cfg property with
             | None -> (run_shadowing ?z3 ?emit_smt cfg policy, None)
             | Some (prop, lift) ->
               let preflight =
@@ -453,7 +503,7 @@ let run_with_trace ?z3 ?emit_smt ~(property : property) (config : string) :
            clause;
            frozen_spec = None }, trace))
 
-let run ?z3 ?emit_smt ~property config =
-  match run_with_trace ?z3 ?emit_smt ~property config with
+let run ?z3 ?emit_smt ?target ~property config =
+  match run_with_trace ?z3 ?emit_smt ?target ~property config with
   | Ok (report, _) -> Ok report
   | Error reason -> Error reason

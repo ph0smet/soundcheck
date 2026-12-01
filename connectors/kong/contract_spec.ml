@@ -21,6 +21,9 @@ type t = {
   path_prefix    : string;
   method_        : string option;
   host           : string option;
+  scheme         : string option;
+  sni            : string option;
+  target         : Target.t option;
 }
 
 let kind_name = function
@@ -225,6 +228,8 @@ let parse_acl_unique_value fields =
       | _ -> Error "contract.assumptions is required as an object"
     in
     Ok { schema_version = 2; path_prefix; method_; host;
+         scheme = None; sni = None;
+         target = None;
          kind = Consumer_acl_access { identities; allowed_consumers; credential_identity } }
 
 let parse_unique_value = function
@@ -252,7 +257,10 @@ let parse_unique_value = function
                     kind = Authenticated_access;
                     path_prefix;
                     method_;
-                    host })
+                    host;
+                    scheme = None;
+                    sni = None;
+                    target = None })
          | Ok "protected-prefix-with-public-exceptions" ->
            if List.mem_assoc "assumptions" fields then
              Error "contract.assumptions is not valid for protected-prefix-with-public-exceptions"
@@ -265,7 +273,8 @@ let parse_unique_value = function
                 | Ok public_path_prefixes ->
                   Ok { schema_version;
                        kind = Protected_prefix_with_public_exceptions { public_path_prefixes };
-                       path_prefix; method_; host })
+                       path_prefix; method_; host;
+                       scheme = None; sni = None; target = None })
          | Ok "network-restricted-access" ->
            (match
               parse_scope fields
@@ -291,9 +300,79 @@ let parse_unique_value = function
                              { trusted_cidr; source_ip_integrity };
                          path_prefix;
                          method_;
-                         host }))
+                         host;
+                         scheme = None;
+                         sni = None;
+                         target = None }))
          | Ok kind -> Error (Printf.sprintf "unsupported contract kind %S" kind))
   | _ -> Error "contract artifact must be an object"
+
+let parse_target fields =
+  match List.assoc_opt "target" fields with
+  | Some (`O target) ->
+    let* () =
+      allowed_fields "contract.target" [ "edition"; "version"; "router_flavor" ] target
+    in
+    let* edition = required_string "contract.target" "edition" target in
+    let* version = required_string "contract.target" "version" target in
+    let* router_flavor = required_string "contract.target" "router_flavor" target in
+    Target.of_strings ~edition ~version ~router_flavor
+  | Some _ -> Error "contract.target must be an object"
+  | None -> Error "contract.target is required for schema_version 3"
+
+let strict_scope_string name scope =
+  match List.assoc_opt name scope with
+  | None -> Ok None
+  | Some (`String value) -> Ok (Some value)
+  | Some _ -> Error ("contract.scope." ^ name ^ " must be a string")
+
+let parse_schema3_transport fields =
+  match List.assoc_opt "scope" fields with
+  | Some (`O scope) ->
+    let* scheme = strict_scope_string "scheme" scope in
+    let* sni = strict_scope_string "sni" scope in
+    let* () =
+      match scheme with
+      | None | Some "https" -> Ok ()
+      | Some _ -> Error "contract.scope.scheme must be https when specified"
+    in
+    let* () =
+      match sni with
+      | None -> Ok ()
+      | Some value when scheme = Some "https" && Target.valid_exact_sni value -> Ok ()
+      | Some _ ->
+        Error
+          "contract.scope.sni requires scheme: https and an exact lowercase ASCII DNS name without a final dot"
+    in
+    let base_scope =
+      List.filter (fun (name, _) -> name <> "scheme" && name <> "sni") scope
+    in
+    Ok (scheme, sni, `O base_scope)
+  | _ -> Error "contract.scope must be an object"
+
+let parse_schema3_unique_value fields =
+  let* () =
+    allowed_fields "contract"
+      [ "schema_version"; "kind"; "scope"; "assumptions";
+        "identities"; "allowed_consumers"; "target" ] fields
+  in
+  let* target = parse_target fields in
+  let* scheme, sni, base_scope = parse_schema3_transport fields in
+  let* kind = required_string "contract" "kind" fields in
+  let base_version = if kind = "consumer-acl-access" then 2.0 else 1.0 in
+  let base_fields =
+    ("schema_version", `Float base_version)
+    :: ("scope", base_scope)
+    :: List.filter
+         (fun (name, _) ->
+           name <> "schema_version" && name <> "target" && name <> "scope")
+         fields
+  in
+  let* base =
+    if kind = "consumer-acl-access" then parse_acl_unique_value base_fields
+    else parse_unique_value (`O base_fields)
+  in
+  Ok { base with schema_version = 3; scheme; sni; target = Some target }
 
 let parse_value value =
   match Parse.check_unique_fields "contract" value with
@@ -302,6 +381,8 @@ let parse_value value =
     (match value with
      | `O fields when List.assoc_opt "schema_version" fields = Some (`Float 2.0) ->
        parse_acl_unique_value fields
+     | `O fields when List.assoc_opt "schema_version" fields = Some (`Float 3.0) ->
+       parse_schema3_unique_value fields
      | _ -> parse_unique_value value)
 
 let parse_string source =
@@ -319,7 +400,7 @@ let read_file path =
   with Sys_error message -> Error message
 
 let to_property spec =
-  match spec.kind with
+  let base = match spec.kind with
   | Authenticated_access ->
     Verify.Authenticated_access
       { path_prefix = spec.path_prefix; method_ = spec.method_; host = spec.host }
@@ -342,6 +423,9 @@ let to_property spec =
         host = spec.host;
         identities = List.map (fun identity -> identity.username, identity.groups) identities;
         allowed_consumers }
+  in
+  if spec.scheme = None && spec.sni = None then base
+  else Verify.Transport_scope { base; scheme = spec.scheme; sni = spec.sni }
 
 let scope_condition spec =
   Soundcheck_core.Ir.And
@@ -354,7 +438,11 @@ let scope_condition spec =
             (fun host ->
               Soundcheck_core.Ir.Host_matches
                 (Soundcheck_core.Regex.Lit (String.lowercase_ascii host)))
-            spec.host))
+            spec.host)
+     @ Option.to_list
+         (Option.map (fun scheme -> Soundcheck_core.Ir.Scheme_is scheme) spec.scheme)
+     @ Option.to_list
+         (Option.map (fun sni -> Soundcheck_core.Ir.Sni_is sni) spec.sni))
 
 let escape_json value =
   let buffer = Buffer.create (String.length value) in
@@ -379,8 +467,14 @@ let canonical_json spec =
     Printf.sprintf "\"path_prefix\":%s,\"method\":%s,\"host\":%s"
       (json_string spec.path_prefix) (json_option spec.method_)
       (json_option spec.host)
+    ^ Option.fold ~none:""
+        ~some:(fun scheme -> ",\"scheme\":" ^ json_string scheme)
+        spec.scheme
+    ^ Option.fold ~none:""
+        ~some:(fun sni -> ",\"sni\":" ^ json_string sni)
+        spec.sni
   in
-  match spec.kind with
+  let base = match spec.kind with
   | Authenticated_access ->
     Printf.sprintf
       "{\"schema_version\":%d,\"kind\":%s,\"scope\":{%s}}"
@@ -405,9 +499,15 @@ let canonical_json spec =
       |> String.concat ","
     in
     Printf.sprintf
-      "{\"schema_version\":2,\"kind\":\"consumer-acl-access\",\"scope\":{%s},\"identities\":{\"complete\":true,\"consumers\":[%s]},\"allowed_consumers\":[%s],\"assumptions\":{\"credential_identity\":\"externally-enforced\"}}"
-      scope_fields identities_json
+      "{\"schema_version\":%d,\"kind\":\"consumer-acl-access\",\"scope\":{%s},\"identities\":{\"complete\":true,\"consumers\":[%s]},\"allowed_consumers\":[%s],\"assumptions\":{\"credential_identity\":\"externally-enforced\"}}"
+      spec.schema_version scope_fields identities_json
       (allowed_consumers |> List.map json_string |> String.concat ",")
+  in
+  match spec.target with
+  | None -> base
+  | Some target ->
+    String.sub base 0 (String.length base - 1)
+    ^ ",\"target\":" ^ Target.canonical_json target ^ "}"
 
 let report_identity spec : Soundcheck_core.Report.frozen_spec =
   { schema_version = spec.schema_version;

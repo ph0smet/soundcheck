@@ -65,29 +65,39 @@ let reason (fs : finding list) : string =
     (List.length fs)
     (String.concat "; " (List.map describe fs))
 
-let wildcard_sni (cfg : Ast.config) =
+let route_snis (cfg : Ast.config) =
   let in_route service (route : Ast.route) =
-    List.find_map
-      (fun sni ->
-        if String.contains sni '*' then Some (service, route.name, sni)
-        else None)
-      route.snis
+    List.map (fun sni -> (service, route.name, sni)) route.snis
   in
-  match
-    List.find_map
-      (fun (service : Ast.service) ->
-        List.find_map (in_route service.name) service.routes)
-      cfg.services
-  with
-  | Some _ as found -> found
-  | None ->
-    cfg.top_level_routes
+  List.concat_map
+    (fun (service : Ast.service) ->
+      List.concat_map (in_route service.name) service.routes)
+    cfg.services
+  @ (cfg.top_level_routes
     |> List.filter (fun (top : Ast.top_level_route) ->
            top.service = None && not top.unsupported_reference)
-    |> List.find_map (fun (top : Ast.top_level_route) ->
-           in_route "<no-service>" top.route)
+    |> List.concat_map (fun (top : Ast.top_level_route) ->
+           in_route "<no-service>" top.route))
 
-let check ?(allow_acl = false) (cfg : Ast.config) : (unit, string) result =
+let supported_dns_name = Target.valid_exact_sni
+
+let supported_compatible_wildcard sni =
+  let length = String.length sni in
+  length > 1
+  && ((sni.[0] = '*'
+       && not (String.contains_from sni 1 '*')
+       && supported_dns_name ("wildcard" ^ String.sub sni 1 (length - 1)))
+      || (sni.[length - 1] = '*'
+          && not (String.contains (String.sub sni 0 (length - 1)) '*')
+          && supported_dns_name (String.sub sni 0 (length - 1) ^ "wildcard")))
+
+let supported_target_sni (target : Target.t) sni =
+  if String.contains sni '*' then
+    target.router_flavor = Target.Traditional_compatible
+    && supported_compatible_wildcard sni
+  else supported_dns_name sni
+
+let check ?target ?(allow_acl = false) (cfg : Ast.config) : (unit, string) result =
   match List.find_opt
       (fun (plugin : Ast.plugin) ->
         Plugin_support.active_http plugin
@@ -129,11 +139,22 @@ let check ?(allow_acl = false) (cfg : Ast.config) : (unit, string) result =
            "unsupported fragment: root-level plugin %S uses a consumer scope or non-string route/service reference"
            scoped.plugin.name)
      | None ->
-    (match wildcard_sni cfg with
+    (match List.find_opt
+             (fun (_, _, sni) ->
+               match target with
+               | Some target -> not (supported_target_sni target sni)
+               | None ->
+                 String.contains sni '*')
+             (route_snis cfg) with
      | Some (service, route, sni) ->
        Error
          (Printf.sprintf
-            "unsupported fragment: route %S (service %S) wildcard SNI %S is not valid in Kong 3.9.3 traditional routing; the shared traditional/traditional_compatible profile cannot verify it"
-            route service sni)
+            "unsupported fragment: route %S (service %S) %s %S %s"
+            route service
+            (if target = None && String.contains sni '*' then "wildcard SNI" else "SNI")
+            sni
+            (if target = None then
+               "is rejected by the pinned Kong 3.9.3 traditional route schema or outside its shared router fragment"
+             else "is outside the selected router's verified SNI fragment"))
      | None ->
        (match findings cfg with [] -> Ok () | fs -> Error (reason fs))))

@@ -49,7 +49,7 @@ let usage () =
     \  Verify versioned static RBAC access requirements, or verify a repair and preserve other decisions.\n\
      usage: soundcheck network-policy verify SNAPSHOT.json --contract CONTRACT.json [--format human|json] [--evidence-dir NEW_DIRECTORY]\n\
      usage: soundcheck profile kong|kubernetes-network-policy|kubernetes-rbac|kubernetes-rbac-policy-change[-v2]|kubernetes-rbac-policy-sequence[-v2|-v3] [--format human|json]\n\
-    \  Kong accepts --profile-version 11|12 (default 11).\n\
+    \  Kong accepts --profile-version 11|12 (default 11), or --contract FILE to inspect its frozen target profile.\n\
     \  RBAC also accepts --contract-version 1|2|3|4|5|6|7|8|9|10 (default 1).\n\
     \  Print the versioned connector assurance profile and exit.\n\
      \n\
@@ -106,6 +106,18 @@ let parse_optional flag rest =
   find rest
 
 let has_flag flag = List.exists (fun value -> value = flag)
+
+let reject_unfrozen_target_flags rest =
+  match
+    [ "--target-version"; "--router-flavor" ]
+    |> List.find_opt (fun flag -> has_flag flag rest)
+  with
+  | None -> ()
+  | Some flag ->
+    Printf.eprintf
+      "%s is not supported without --contract; select the target in a schema-3 artifact\n"
+      flag;
+    exit 2
 
 let parse_contract_path rest =
   let rec find = function
@@ -232,11 +244,13 @@ let run_verify file rest =
   end;
   let contract_spec, property =
     match parse_contract_path rest with
-    | None -> (None, parse_property rest)
+    | None ->
+      reject_unfrozen_target_flags rest;
+      (None, parse_property rest)
     | Some path ->
       let conflicting =
         [ "--property"; "--path-prefix"; "--method"; "--host";
-          "--trusted-cidr" ]
+          "--trusted-cidr"; "--target-version"; "--router-flavor" ]
         |> List.find_opt (fun flag -> has_flag flag rest)
       in
       (match conflicting with
@@ -258,7 +272,9 @@ let run_verify file rest =
     print_verify_error format ~file ~title:"parse error" e;
     exit 1
   | Ok config ->
-    (match Verify.run_with_trace ?emit_smt ~property config with
+    (match Verify.run_with_trace ?emit_smt
+             ?target:(Option.bind contract_spec (fun spec -> spec.Contract_spec.target))
+             ~property config with
      | Error e ->
        print_verify_error format ~file ~title:"verification error" e;
        exit 1
@@ -281,8 +297,11 @@ let run_verify file rest =
                   | Some { Contract_spec.kind = Contract_spec.Consumer_acl_access _; _ } -> true
                   | _ -> false
                 in
-                { id = (Assurance.selected_profile ~acl).id;
-                  json = Assurance.profile_json ~acl () }
+                let target =
+                  Option.bind contract_spec (fun spec -> spec.Contract_spec.target)
+                in
+                { id = (Assurance.selected_profile_for_target ?target ~acl ()).id;
+                  json = Assurance.profile_json ?target ~acl () }
               in
               match Evidence.create ~config ~profile ~provenance ~report ~trace with
               | Error reason -> Error reason
@@ -382,11 +401,13 @@ let run_compare before_file after_file rest =
   in
   let contract =
     match parse_contract_path rest with
-    | None -> None
+    | None ->
+      reject_unfrozen_target_flags rest;
+      None
     | Some path ->
       let conflicting =
         [ "--property"; "--path-prefix"; "--method"; "--host";
-          "--trusted-cidr" ]
+          "--trusted-cidr"; "--target-version"; "--router-flavor" ]
         |> List.find_opt (fun flag -> has_flag flag rest)
       in
       (match conflicting with
@@ -439,30 +460,58 @@ let run_compare before_file after_file rest =
           | Compare.Unknown _ -> 4)))
 
 let run_profile connector rest =
-  let rec options format version = function
-    | [] -> Option.value ~default:Human format,
-            Option.value ~default:(if connector = "kong" then 11 else 1) version
+  let rec options format version contract_path = function
+    | [] -> Option.value ~default:Human format, version, contract_path
     | "--format" :: ("human"|"json" as value) :: rest when format = None ->
-      options (Some (if value = "human" then Human else Json)) version rest
+      options (Some (if value = "human" then Human else Json)) version contract_path rest
     | "--format" :: other :: _ when format = None ->
       Printf.eprintf "unknown --format %S (expected human|json)\n" other; exit 2
     | ["--format"] when format = None ->
       prerr_endline "--format requires human or json"; exit 2
     | "--contract-version" :: ("1"|"2"|"3"|"4"|"5"|"6"|"7"|"8"|"9"|"10" as value) :: rest
         when connector = "kubernetes-rbac" && version = None ->
-      options format (Some (int_of_string value)) rest
+      options format (Some (int_of_string value)) contract_path rest
     | "--profile-version" :: ("11"|"12" as value) :: rest
         when connector = "kong" && version = None ->
-      options format (Some (int_of_string value)) rest
+      options format (Some (int_of_string value)) contract_path rest
+    | "--contract" :: path :: rest
+        when connector = "kong" && contract_path = None && path <> "" &&
+             not (String.starts_with ~prefix:"--" path) ->
+      options format version (Some path) rest
     | _ -> usage () in
-  let format,version = options None None rest in
+  let format,requested_version,contract_path = options None None None rest in
+  if Option.is_some contract_path && Option.is_some requested_version then begin
+    prerr_endline "--contract cannot be combined with --profile-version";
+    exit 2
+  end;
+  let version =
+    Option.value ~default:(if connector = "kong" then 11 else 1) requested_version
+  in
   if not (List.mem connector ["kong";"kubernetes-network-policy";"kubernetes-rbac";"kubernetes-rbac-policy-change";
       "kubernetes-rbac-policy-change-v2";"kubernetes-rbac-policy-sequence";"kubernetes-rbac-policy-sequence-v2";"kubernetes-rbac-policy-sequence-v3"]) then begin
     Printf.eprintf "unknown connector %S (expected kong|kubernetes-network-policy|kubernetes-rbac|kubernetes-rbac-policy-change[-v2]|kubernetes-rbac-policy-sequence[-v2|-v3])\n" connector;
     exit 2
   end;
+  let selected_contract =
+    match contract_path with
+    | None -> None
+    | Some path ->
+      (match Contract_spec.read_file path with
+       | Ok spec -> Some spec
+       | Error reason ->
+         Printf.eprintf "contract error: %s\n" reason;
+         exit 2)
+  in
   let rendered =
     match connector,format with
+    | "kong",Human when Option.is_some selected_contract ->
+      let spec = Option.get selected_contract in
+      Assurance.profile_human ?target:spec.target
+        ~acl:(match spec.kind with Contract_spec.Consumer_acl_access _ -> true | _ -> false) ()
+    | "kong",Json when Option.is_some selected_contract ->
+      let spec = Option.get selected_contract in
+      Assurance.profile_json ?target:spec.target
+        ~acl:(match spec.kind with Contract_spec.Consumer_acl_access _ -> true | _ -> false) ()
     | "kubernetes-rbac-policy-change",Human -> Soundcheck_kubernetes_rbac.Policy_change.profile_human_for_version 1
     | "kubernetes-rbac-policy-change",Json -> Soundcheck_kubernetes_rbac.Policy_change.profile_json
     | "kubernetes-rbac-policy-change-v2",Human -> Soundcheck_kubernetes_rbac.Policy_change.profile_human_for_version 2
