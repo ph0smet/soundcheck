@@ -1,0 +1,166 @@
+# Install as a protected, required pull-request workflow only AFTER this example's
+# contract and baseline snapshot already exist in the protected base commit.
+# Review the action/source SHAs and enforce separate approval for workflow,
+# frozen-contract and supplemental-policy edits before activation.
+name: Rendered RBAC repair example
+on: pull_request
+permissions:
+  contents: read
+jobs:
+  rendered-rbac-repair:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout candidate
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Require an unused trusted-source path
+        shell: bash
+        run: test ! -e .soundcheck-gate && test ! -L .soundcheck-gate
+      - name: Checkout reviewed verifier and approved-base gate
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: ph0smet/soundcheck
+          ref: 3c63e855d2d401a03106e8d22478ed1accef248c
+          path: .soundcheck-gate
+          persist-credentials: false
+      - name: Install build and digest tools
+        run: sudo apt-get update && sudo apt-get install --yes ca-certificates curl jq unzip
+      - name: Set up OCaml
+        uses: ocaml/setup-ocaml@ff66428f72b64472e749b22e0ad4dded4b2ddca6 # v3 resolved 2026-12-01
+        with:
+          ocaml-compiler: "5"
+          opam-pin: false
+          cache: false
+          dune-cache: false
+      - name: Install pinned Z3
+        run: bash .soundcheck-gate/scripts/install-z3.sh
+      - name: Build reviewed Soundcheck
+        working-directory: .soundcheck-gate
+        run: |
+          opam install --switch="$GITHUB_WORKSPACE" . --deps-only --yes
+          opam exec --switch="$GITHUB_WORKSPACE" -- dune build cli/main.exe
+      - name: Install pinned offline renderers
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/rbac-tools"
+          curl --fail --location --silent --show-error --retry 3 \
+            --connect-timeout 10 --max-time 120 \
+            https://get.helm.sh/helm-v3.17.3-linux-amd64.tar.gz \
+            --output "$RUNNER_TEMP/rbac-tools/helm.tar.gz"
+          printf '%s  %s\n' \
+            ee88b3c851ae6466a3de507f7be73fe94d54cbf2987cbaa3d1a3832ea331f2cd \
+            "$RUNNER_TEMP/rbac-tools/helm.tar.gz" | sha256sum --check --strict
+          tar -xzf "$RUNNER_TEMP/rbac-tools/helm.tar.gz" -C "$RUNNER_TEMP/rbac-tools" linux-amd64/helm
+          ln -s "$RUNNER_TEMP/rbac-tools/linux-amd64/helm" "$RUNNER_TEMP/rbac-tools/helm"
+          curl --fail --location --silent --show-error --retry 3 \
+            --connect-timeout 10 --max-time 120 \
+            https://dl.k8s.io/release/v1.33.1/bin/linux/amd64/kubectl \
+            --output "$RUNNER_TEMP/rbac-tools/kubectl"
+          printf '%s  %s\n' \
+            5de4e9f2266738fd112b721265a0c1cd7f4e5208b670f811861f699474a100a3 \
+            "$RUNNER_TEMP/rbac-tools/kubectl" | sha256sum --check --strict
+          chmod 755 "$RUNNER_TEMP/rbac-tools/kubectl"
+          test "$("$RUNNER_TEMP/rbac-tools/helm" version --short)" = 'v3.17.3+ge4da497'
+          "$RUNNER_TEMP/rbac-tools/kubectl" version --client -o json \
+            | jq -e '.clientVersion.gitVersion == "v1.33.1" and .kustomizeVersion == "v5.6.0"'
+          printf '%s\n' "$RUNNER_TEMP/rbac-tools" >> "$GITHUB_PATH"
+      - name: Render, normalize and assemble candidate from reviewed sources
+        shell: bash
+        env:
+          APPROVED_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          umask 077
+          case "$APPROVED_BASE_SHA" in
+            *[!0-9a-f]*|'') echo 'Invalid base SHA' >&2; exit 1;;
+          esac
+          test "${#APPROVED_BASE_SHA}" -eq 40
+          example=bench/kubernetes-rbac/workflows/rendered
+          config="$example/inventory/helm-baseline.json"
+          contract=bench/kubernetes-rbac/workflows/authoring/contract.json
+          current="$GITHUB_WORKSPACE"
+          IFS=/ read -r -a source_components <<< "$example"
+          for component in "${source_components[@]}"; do
+            current="$current/$component"
+            test ! -L "$current"
+          done
+          # The approved base fixes chart dependencies and Kustomize resource
+          # selection. Candidate templates, values and fixed local patches are
+          # the reviewed repair source; remote Kustomize bases cannot be added.
+          for fixed in chart/Chart.yaml kustomize/base/kustomization.yaml kustomize/valid/kustomization.yaml; do
+            git show "$APPROVED_BASE_SHA:$example/$fixed" \
+              | cmp - "$example/$fixed"
+          done
+          test -z "$(find "$example/chart" "$example/kustomize" -type l -print -quit)"
+          mkdir -p "$RUNNER_TEMP/rendered-rbac"
+          helm template rbac-review "$example/chart" --namespace platform \
+            --kube-version 1.34.0 --api-versions rbac.authorization.k8s.io/v1 \
+            --values "$example/chart/values.yaml" \
+            > "$example/kustomize/base/helm-baseline.yaml"
+          cp -- "$example/kustomize/base/helm-baseline.yaml" \
+            "$RUNNER_TEMP/rendered-rbac/helm-rendered.yaml"
+          find "$example/chart" "$example/kustomize" -type f -print0 \
+            | sort -z | xargs -0 sha256sum \
+            > "$RUNNER_TEMP/rendered-rbac/source-sha256.txt"
+          printf 'candidate=%s\napproved_base=%s\n' "$GITHUB_SHA" "$APPROVED_BASE_SHA" \
+            > "$RUNNER_TEMP/rendered-rbac/revisions.txt"
+          kubectl kustomize "$example/kustomize/valid" \
+            > "$RUNNER_TEMP/rendered-rbac/candidate.yaml"
+          gate=.soundcheck-gate/_build/default/cli/main.exe
+          "$gate" rbac prepare "$RUNNER_TEMP/rendered-rbac/candidate.yaml" \
+            --input-format yaml --rbac-only --namespace platform \
+            --receipt "$RUNNER_TEMP/rendered-rbac/prepare-receipt.json" \
+            > "$RUNNER_TEMP/rendered-rbac/prepared.json"
+          # Select the relevant outside-chart policy from the approved base,
+          # never from the candidate checkout or a renderer's output.
+          git show "$APPROVED_BASE_SHA:$example/supplemental.yaml" \
+            > "$RUNNER_TEMP/rendered-rbac/supplemental.yaml"
+          git show "$APPROVED_BASE_SHA:$contract" \
+            > "$RUNNER_TEMP/rendered-rbac/approved-contract.json"
+          rendered_sha="$(sha256sum "$RUNNER_TEMP/rendered-rbac/prepared.json" | cut -d' ' -f1)"
+          supplemental_sha="$(sha256sum "$RUNNER_TEMP/rendered-rbac/supplemental.yaml" | cut -d' ' -f1)"
+          jq -n --arg rendered "$RUNNER_TEMP/rendered-rbac/prepared.json" \
+            --arg supplemental "$RUNNER_TEMP/rendered-rbac/supplemental.yaml" \
+            --arg rendered_sha "$rendered_sha" --arg supplemental_sha "$supplemental_sha" \
+            '{schema_version:1,kind:"kubernetes-rbac-inventory",sources:[
+              {id:"rendered",path:$rendered,sha256:$rendered_sha,format:"json",source_type:"supplied"},
+              {id:"outside-chart",path:$supplemental,sha256:$supplemental_sha,format:"yaml",source_type:"supplied"}
+            ]}' > "$RUNNER_TEMP/rendered-rbac/plan.json"
+          "$gate" rbac inventory "$RUNNER_TEMP/rendered-rbac/plan.json" \
+            --receipt "$RUNNER_TEMP/rendered-rbac/inventory-receipt.json" \
+            > "$RUNNER_TEMP/rendered-rbac/snapshot.json"
+          # The approved-base gate requires one fixed workspace-relative config
+          # path. Reject candidate symlinks before replacing its checkout copy.
+          current="$GITHUB_WORKSPACE"
+          IFS=/ read -r -a components <<< "$config"
+          for component in "${components[@]}"; do
+            current="$current/$component"
+            test ! -L "$current"
+          done
+          cp --remove-destination -- "$RUNNER_TEMP/rendered-rbac/snapshot.json" "$config"
+          "$gate" rbac inspect "$config" \
+            --contract "$RUNNER_TEMP/rendered-rbac/approved-contract.json" \
+            > "$RUNNER_TEMP/rendered-rbac/inspect.json"
+          "$gate" rbac coverage "$config" \
+            --contract "$RUNNER_TEMP/rendered-rbac/approved-contract.json" \
+            > "$RUNNER_TEMP/rendered-rbac/coverage.json"
+      - name: Compare with the approved-base contract and baseline
+        shell: bash
+        env:
+          SOUNDCHECK_CONNECTOR_INPUT: kubernetes-rbac
+          SOUNDCHECK_MODE_INPUT: repair
+          SOUNDCHECK_CONFIG_INPUT: bench/kubernetes-rbac/workflows/rendered/inventory/helm-baseline.json
+          SOUNDCHECK_CONTRACT_INPUT: bench/kubernetes-rbac/workflows/authoring/contract.json
+        run: bash .soundcheck-gate/scripts/verify-approved-contract.sh
+      - name: Retain rendered-input and inventory provenance
+        if: always()
+        uses: actions/upload-artifact@b4b15b8c7c6ac21ea08fcf65892d2ee8f75cf882 # v4.4.3
+        with:
+          name: rendered-rbac-review
+          path: ${{ runner.temp }}/rendered-rbac/
+          if-no-files-found: ignore
+          retention-days: 7

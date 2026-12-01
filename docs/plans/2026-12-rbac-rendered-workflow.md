@@ -26,14 +26,14 @@ fields, report schema or runtime renderer to Soundcheck.
   change scopes. The chart and overlay cannot alter this contract. Preservation
   covers the whole selected six-verb ConfigMaps/Secrets domain for both frozen
   identities outside those scopes.
-- The follow-up trusted CI example will render candidate source with pinned tools, assemble
+- A trusted CI example renders candidate source with pinned tools, assembles
   the complete explicit inventory, and calls the existing approved-base repair
   gate on one fixed snapshot path. The reviewed workflow and verifier source,
   tool archives, context, supplemental policy selection, contract path and
   snapshot path are protected; candidate chart/overlay bytes are review input.
   The gate's baseline and contract come from the PR base commit. Since those
-  blobs must pre-exist, activation requires a later protected-base
-  change after the baseline is merged. Required checks, fresh-base reruns and
+  blobs must pre-exist, activating the example requires a later protected-base
+  change after this example is merged. Required checks, fresh-base reruns and
   separate contract approval remain repository controls, not properties of the
   template.
 

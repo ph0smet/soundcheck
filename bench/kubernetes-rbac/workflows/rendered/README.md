@@ -95,6 +95,32 @@ drift and reuses their reviewed semantics; it is not a new native Kubernetes
 authorizer run. The repository's pinned native conformance job remains a
 separate required check.
 
+## Trusted CI adoption
+
+[The opt-in workflow template](trusted-ci.example.yml) keeps the rendering
+commands in a protected required workflow, checks out a reviewed Soundcheck
+commit by full SHA, verifies downloaded Helm/kubectl checksums, pins chart
+dependencies and Kustomize resource selection to the approved base, then
+assembles a candidate snapshot from fresh rendered bytes. The supplemental
+policy is extracted from the PR base commit, not the candidate. The trusted
+approved-base helper reads the same commit's frozen contract and **baseline at
+the fixed snapshot path**, then performs `rbac compare`. It retains rendered
+bytes, source hashes, preparation/inventory receipts and review output.
+
+The template is deliberately not an active workflow in this first PR: its fixed
+baseline snapshot path is introduced here, so the PR base commit does not yet
+contain that blob. Repair mode must fail in that state; it cannot fall back to
+verification. After this example is merged, review and install the template as
+a separate protected-base change, pin its action and verifier sources, require
+its check, require fresh-base reruns and separate approvals for contract,
+workflow and supplemental-policy edits. The template itself cannot install
+repository protections or establish those review decisions. Candidate chart
+and fixed local patch bytes remain review inputs; output receipts prove their
+hashes, not their trustworthiness. The template has been YAML-parsed and its
+shell blocks syntax-checked locally; hosted activation and browser/UI checks
+remain pending. It uses `ocaml/setup-ocaml`'s workspace-local switch, matching
+the repository Action's existing build pattern.
+
 Applying a candidate manifest does not delete a live ClusterRoleBinding that
 it omits. The leftover-binding control shows the modeled consequence if that
 grant survives. A chart cannot discover policies outside its source tree; the
