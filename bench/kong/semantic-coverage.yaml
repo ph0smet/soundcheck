@@ -11,6 +11,7 @@ sources:
   traditional: https://github.com/Kong/kong/blob/a643428bc4d5397152164a63bcc0f8bc65fce69d/kong/router/traditional.lua
   compatible: https://github.com/Kong/kong/blob/a643428bc4d5397152164a63bcc0f8bc65fce69d/kong/router/transform.lua
   normalization: https://github.com/Kong/kong/blob/a643428bc4d5397152164a63bcc0f8bc65fce69d/kong/tools/uri.lua
+  route-typedefs: https://github.com/Kong/kong/blob/a643428bc4d5397152164a63bcc0f8bc65fce69d/kong/db/schema/typedefs.lua
   legacy-paths: https://github.com/Kong/kong/blob/a643428bc4d5397152164a63bcc0f8bc65fce69d/kong/db/migrations/migrate_path_280_300.lua
   request-fields: https://github.com/Kong/kong/blob/a643428bc4d5397152164a63bcc0f8bc65fce69d/kong/router/fields.lua
   request-phases: https://github.com/Kong/kong/blob/a643428bc4d5397152164a63bcc0f8bc65fce69d/kong/runloop/handler.lua
@@ -445,16 +446,16 @@ features:
     controls: [incomplete-suppression]
     gaps: ['One mixed header list samples the flavor difference, not all regex or repeated-value interactions.']
   - code: wildcard-sni
-    class: conservative
-    rule: Wildcard SNI cannot establish a complete shared match or suppress another route.
-    sources: [traditional, compatible]
-    lowering: [connectors/kong/lower.ml]
-    approximation: may-must
-    regressions: [test/sni_routing_t.ml, test/approximation_refinement_t.ml]
+    class: unsupported
+    rule: The traditional route schema rejects wildcard SNI, so the shared profile fails closed even though compatible can match it.
+    sources: [traditional, compatible, routes, route-typedefs]
+    lowering: [connectors/kong/fragment.ml, connectors/kong/assurance.ml]
+    approximation: reject
+    regressions: [test/sni_routing_t.ml, test/kong_assurance_t.ml]
     evidence: source-only
     probes: []
-    controls: [incomplete-suppression]
-    gaps: ['No live wildcard-SNI disagreement fixture; existing exact-SNI observations cannot establish wildcard behavior.']
+    controls: []
+    gaps: ['Compatible-only wildcard routing and traditional schema rejection await the pinned target matrix; neither can count as modeled agreement for the shared profile.']
   - code: route-stream-match
     class: conservative
     rule: Source/destination criteria outside the HTTP request abstraction leave route matching incomplete and ordering incomparable.

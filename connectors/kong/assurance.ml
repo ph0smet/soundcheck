@@ -62,7 +62,6 @@ let profile =
         feature "regex-match-runtime" "regex engine match-limit failures may remove a match; regex candidates never suppress or establish definite allowance";
         feature "rate-limit-runtime" "quota and rate-limit runtime state cannot establish definite allowance";
         feature "route-header-regex" "regex header values are over-approximated and the route is left incomparable";
-        feature "wildcard-sni" "wildcard SNI depends on router flavor and is over-approximated";
         feature "route-stream-match" "source/destination criteria are over-approximated and the route is left incomparable";
         feature "uppercase-host" "uppercase route hosts are left incomparable because request hosts are lowercased";
         feature "wildcard-host" "wildcard Host semantics differ; a possibly empty wildcard is only an upper bound";
@@ -74,6 +73,7 @@ let profile =
         feature "graphql-rate-limit-scope" "GraphQL query-cost limiting does not establish general HTTP request-rate coverage" ];
     unsupported =
       [ feature "unsupported-path-regex" "non-regular or untranslated regex constructs make the whole result unknown";
+        feature "wildcard-sni" "wildcard route SNI is invalid for Kong 3.9.3 traditional routing; shared verification fails closed";
         feature "unrecognized-plugin" "unmodeled plugins can alter routing, guards or upstream targets; whole-config verification fails closed";
         feature "nested-plugin-reference" "explicit nested plugin relationships are not resolved";
         feature "consumer-scoped-plugin" "consumer-scoped plugins require a richer principal identity model";
@@ -164,7 +164,7 @@ let route_findings ?service (route : Ast.route) =
      else [])
     @ (if Lower.has_wildcard_sni route then
          [ location "wildcard-sni"
-             "route has wildcard SNI behavior that depends on router flavor" ]
+             "route has wildcard SNI invalid in the traditional router; the shared profile fails closed" ]
        else [])
     @ (if route.has_sources_or_destinations then
          [ location "route-stream-match" "route has source or destination matching criteria" ]
@@ -295,7 +295,7 @@ let assess (config : Ast.config) =
       List.exists
         (fun finding ->
           List.mem finding.code
-            [ "unsupported-path-regex"; "consumer-scoped-plugin";
+            [ "unsupported-path-regex"; "wildcard-sni"; "consumer-scoped-plugin";
               "unrecognized-plugin"; "nested-plugin-reference";
               "non-string-plugin-reference";
               "non-string-route-service-reference" ])

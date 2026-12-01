@@ -126,12 +126,38 @@ let () =
       snis: ['*.example']
 |}
   in
-  let wildcard_policy = Lower.to_policy wildcard in
-  if List.for_all (fun (rule : Ir.rule) -> rule.match_complete) wildcard_policy.rules
-  then failwith "wildcard SNI must remain conservatively incomplete";
+  (* The 3.9.3 traditional route schema uses typedefs.sni and rejects '*'.
+     Its compatible router uses typedefs.wildcard_host. The shared profile must
+     reject the entire config before a possibly favorable modeled proof. *)
+  (match Fragment.check wildcard with
+   | Error reason when contains reason "wildcard SNI" -> ()
+   | Error reason -> failwith ("unexpected wildcard boundary: " ^ reason)
+   | Ok () -> failwith "wildcard SNI incorrectly entered shared fragment");
+  (match Verify.run ~property:(Verify.No_anonymous_access "/admin")
+           {|services:
+  - name: api
+    routes:
+    - name: wildcard-sni
+      protocols: [https]
+      paths: [/admin]
+      snis: ['*.example']
+|} with
+   | Ok { result = Report.Unknown _;
+          assurance = Some { status = Report.Unsupported; _ }; _ } -> ()
+   | Ok _ -> failwith "wildcard SNI verification did not fail closed"
+   | Error error -> failwith error);
   (match (Assurance.assess wildcard).findings with
    | [ { code = "wildcard-sni"; _ } ] -> ()
    | _ -> failwith "wildcard SNI must carry an assurance finding");
+  if (Assurance.assess wildcard).status <> Assurance.Unsupported then
+    failwith "wildcard SNI must be unsupported by shared profile";
+
+  let top_level_wildcard =
+    parse {|routes: [{name: wildcard-top, protocols: [https],
+                      snis: ['api.*'], paths: [/admin]}]|} in
+  (match Fragment.check top_level_wildcard with
+   | Error reason when contains reason "wildcard SNI" -> ()
+   | _ -> failwith "top-level wildcard SNI escaped shared-fragment boundary");
 
   let expect_invalid source fragment =
     match Verify.run ~property:(Verify.No_anonymous_access "/admin") source with
