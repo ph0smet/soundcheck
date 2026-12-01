@@ -6,7 +6,7 @@ HTTP-status expectations. It runs both supported router flavors:
 `traditional` and `traditional_compatible`. Soundcheck's concrete IR evaluator
 supplies possible identities and may/must allowance bounds, not target truth.
 
-The default matrix contains **374 decision observations: 237 exact, 60
+The default matrix contains **406 decision observations: 269 exact, 60
 conservative, and 77 unsupported-boundary checks**, plus one traditional
 wildcard-SNI config-validation rejection. These classes are deliberately separate:
 
@@ -32,6 +32,7 @@ or every feature in the assurance profile.
 | category | Cross-flavor category precedence | 2 | 4 | 0 |
 | hosts | Effective ports and empty wildcard matches | 0 | 6 | 0 |
 | sni | Traditional exact SNI and compatible-only wildcard boundary | 3 | 0 | 7 |
+| acl (four fixtures) | Named Consumer/ACL decisions, membership inversion, ACL removal, plugin precedence | 32 | 0 | 0 |
 | boundaries | Unicode, final LF, top-level alternation | 0 | 0 | 16 |
 | ip | IPv4 restrictions, boundaries, effective plugin scopes | 48 | 0 | 0 |
 | termination | Header/query triggers, scopes, earlier authentication/IP denial | 10 | 22 | 0 |
@@ -51,11 +52,11 @@ bash scripts/check.sh conformance
 ```
 
 For focused edit loops, `bash bench/kong/conformance/run.sh` accepts `routing`,
-`auth`, `supported` (paths, mixed, reducer, category, hosts, sni), `paths`,
-`sni`, or `boundaries`.
+`auth`, `supported` (paths, mixed, reducer, category, hosts, sni, acl baseline),
+`paths`, `sni`, `acl`, or `boundaries`.
 The additional selectors `ip`, `termination`, and `oss-auth` run their individual
 matrices; `plugins` runs `auth` plus these three new matrices.
-Each selection still runs both flavors. The default `all` and CI run all twelve
+Each selection still runs both flavors. The default `all` and CI run all sixteen
 matrices; focused runs do not replace the complete conformance gate.
 
 Prerequisites are the existing opam environment with Dune and the `yaml`
@@ -66,7 +67,7 @@ at a time on a host: it uses fixed container names and localhost ports 18000,
 collision; startup fails and their owner must resolve the conflict.
 
 The Kong image is pinned by version and multi-platform digest. Each flavor uses
-twelve sequential containers; at most one harness container runs at a time.
+sixteen sequential containers; at most one harness container runs at a time.
 The hosts matrix explicitly pins `port_maps=80:8000,443:8443` so compatible
 routing's advertised destination port does not depend on Docker's published
 port. That destination-port dimension is intentionally absent from the model.
@@ -134,6 +135,27 @@ or exact model agreement. Existing `mixed` probes still test exact SNI on both
 flavors. This does not establish TLS certificate identity or a compatible-only
 Soundcheck proof profile.
 
+## Named Consumer/ACL slice
+
+The `acl` selector runs four accepted fixtures in each flavor. `acl.yaml` uses
+two synthetic Consumers, complete groups and distinct header keys. The pinned
+Key Auth handler sets the Consumer before the lower-priority ACL handler checks
+its groups. Source-fixed expectations are Alice/readers 200, Bob/guests 403,
+and missing or invalid keys 401. `acl-inverted.yaml` switches the allow group
+to guests; `acl-missing.yaml` removes ACL, exposing Bob's access. These are
+membership and plugin-presence mutation controls. `acl-scope.yaml` uses global,
+service and route Key Auth/ACL instances with distinct key header names and
+opposite allow groups. It checks that the most specific effective instances
+win; a key sent under a shadowed instance receives 401.
+
+The model oracle assigns `consumer:alice` or `consumer:bob` from the authored
+valid synthetic key, independent of Kong's response. It evaluates the
+complete Consumer/group guard only after the bounded ACL fragment check.
+The frozen schema-2 `consumer-acl-access` contract adds a separate comparison
+with the externally confirmed complete identity map. This matrix does not
+validate a credential store, secret lifecycle or an external identity provider.
+See the [KONG-2 scope and acceptance record](../../../docs/plans/2026-12-kong-consumer-acl.md).
+
 Rows are pipe-delimited despite the historical `.tsv` filename:
 
 ```text
@@ -169,7 +191,8 @@ only the original normalized path to the model. Query state remains unmodeled;
 query-trigger probes establish the conservative bound on observed allow/deny,
 not exact symbolic query semantics.
 
-The principal is explicitly `anonymous` or `authenticated`. Missing/invalid
+The principal is explicitly `anonymous`, `authenticated`, or `consumer:NAME`
+for the bounded ACL fixtures. Missing/invalid
 keys, including keys sent under the wrong effective plugin's header name, are
 anonymous; a valid key at the effective plugin is authenticated. An anonymous
 Consumer fallback does not authenticate failed credentials. These labels come
@@ -178,7 +201,8 @@ HTTP response. All credentials and identities in the auth fixtures are public
 synthetic data. The standalone Basic Auth and JWT fixtures do not combine
 providers; the fixed HS256 JWT has no expiry/not-before claim requirement.
 This tests several credential outcomes' abstraction; Soundcheck does not verify
-credential stores, expiry, identity-provider availability, or Consumer policy.
+credential stores, expiry, or identity-provider availability. Consumer policy
+is modeled only under the separate schema-2 complete-map assumption.
 Both providers include malformed and well-formed incorrect credentials. The
 wrong Basic password retains the existing fixture username. The bad JWT keeps
 the valid token's header and claims but uses an HS256 signature made with a
@@ -255,6 +279,11 @@ Kong is pinned to 3.9.3, source commit
 - [Key-auth](https://github.com/Kong/kong/blob/a643428bc4d5397152164a63bcc0f8bc65fce69d/kong/plugins/key-auth/handler.lua)
   and its [defaults](https://github.com/Kong/kong/blob/a643428bc4d5397152164a63bcc0f8bc65fce69d/kong/plugins/key-auth/schema.lua):
   key names, invalid/missing keys, explicit anonymous fallback and OPTIONS bypass.
+- [ACL handler](https://github.com/Kong/kong/blob/a643428bc4d5397152164a63bcc0f8bc65fce69d/kong/plugins/acl/handler.lua),
+  [group lookup](https://github.com/Kong/kong/blob/a643428bc4d5397152164a63bcc0f8bc65fce69d/kong/plugins/acl/groups.lua),
+  and [schema](https://github.com/Kong/kong/blob/a643428bc4d5397152164a63bcc0f8bc65fce69d/kong/plugins/acl/schema.lua):
+  Consumer membership allow, missing-Consumer 401, nonmember 403, and the
+  supported allow-only config boundary.
 - [Plugin lookup](https://github.com/Kong/kong/blob/a643428bc4d5397152164a63bcc0f8bc65fce69d/kong/runloop/plugins_iterator.lua)
   and [request termination](https://github.com/Kong/kong/blob/a643428bc4d5397152164a63bcc0f8bc65fce69d/kong/plugins/request-termination/handler.lua):
   route/service/global precedence, disabled-plugin fallthrough and key-auth

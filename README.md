@@ -347,14 +347,18 @@ Kong supports these property templates and frozen requirements:
 | `authenticated-access` | Paired safety + functionality | Are anonymous requests denied while authenticated requests remain definitely allowed in one scope? |
 | `network-restricted-access` | Paired safety + functionality | Are untrusted sources denied while authenticated requests inside a trusted IPv4 block remain definitely allowed? |
 | `protected-prefix-with-public-exceptions` | Frozen safety + functionality | Is anonymous access denied outside explicit public prefixes while authenticated access and each public exception remain available? |
+| `consumer-acl-access` | Frozen named authorization | Does a complete Consumer/group mapping allow exactly the named Consumers in the scope under external credential identity? |
 
 Manual property flags are useful for exploration. For a Kong gate, choose one of the
-three supported frozen contract kinds:
+four supported frozen contract kinds:
 [`authenticated-access`](bench/kong/contracts/admin-get.yaml),
 [`network-restricted-access`](bench/kong/contracts/internal-get.yaml), or
-[`protected-prefix-with-public-exceptions`](bench/kong/contracts/api-public-health.yaml). Each pairs
-denial with required access in an explicit scope; the public artifact format is
-not a general-purpose specification language.
+[`protected-prefix-with-public-exceptions`](bench/kong/contracts/api-public-health.yaml), or
+[`consumer-acl-access`](test/fixtures/consumer_acl/contract.yaml). The last is a
+strict schema-2 artifact with a complete frozen Consumer/group map and a
+header-only Key Auth plus ACL allow profile. Each pairs denial with required
+access in an explicit scope; the public artifact format is not a general-purpose
+specification language.
 
 RBAC uses the separate [`kubernetes-rbac-access` contract](docs/kubernetes-rbac.md#frozen-contract),
 with fixed identities/groups, paired required and forbidden grants, and an
@@ -519,14 +523,24 @@ identifiers. Review them before retention or sharing.
 
 ## Supported model
 
-The Kong assurance profile is `kong-traditional-http-v11`: Kong OSS 3.9.3
+The default Kong assurance profile is `kong-traditional-http-v11`: Kong OSS 3.9.3
 `traditional` and `traditional_compatible` HTTP routing. Inspect the complete
 modeled, conservative, and unsupported feature lists directly:
 
 ```sh
 eval "$(opam env)"
 dune exec soundcheck -- profile kong --format human
+dune exec soundcheck -- profile kong --profile-version 12 --format human
 ```
+
+The second command describes `kong-consumer-acl-http-v12`, selected only by a
+schema-2 `consumer-acl-access` contract. It models named Consumers with a
+complete frozen group map, one effective header-only Key Auth and ACL allow
+configuration on each active HTTP route, and an externally enforced credential
+identity assumption. Other authentication providers, anonymous fallback,
+preflight bypass, query/body credentials, and incomplete Consumer snapshots
+fail closed. The existing schema-1 contracts and general verification retain
+v11's anonymous/authenticated abstraction.
 
 Important boundaries include:
 
@@ -542,9 +556,9 @@ Important boundaries include:
 - Unknown active HTTP plugins and unsupported relationship or regex forms make
   the whole verification result `unknown`.
 - Authentication is a configuration-level guard model, not a proof of plugin
-  implementations, credential stores, or identity-provider availability. It
-  distinguishes anonymous from authenticated requests, not individual user
-  permissions or administrator roles.
+  implementations, credential stores, or identity-provider availability. The
+  default v11 profile distinguishes anonymous from authenticated requests;
+  the separate v12 profile has bounded named Consumer/ACL authorization.
 - Rate-limit verification establishes structural plugin coverage, not live
   quota behavior, datastore health, or throughput.
 - Network contracts reason over the IPv4 client address supplied by Kong. The

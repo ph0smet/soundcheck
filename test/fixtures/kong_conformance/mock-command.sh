@@ -8,7 +8,7 @@ case "${0##*/}" in
     [[ "$*" == env ]]
     ;;
   dune)
-    [[ "$*" == 'build bench/kong_model_oracle.exe' ]]
+    [[ "$*" == *'bench/kong_model_oracle.exe' && "$*" == *'--root '* ]]
     ;;
   kong_model_oracle.exe)
     printf 'oracle %s\n' "$*" >> "$SOUNDCHECK_HARNESS_TEST_LOG"

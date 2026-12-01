@@ -1,10 +1,8 @@
-# Kong Consumer/ACL authorization: proposed initial slice
+# Kong Consumer/ACL authorization: bounded initial slice
 
 KONG-2 design record, 2026-12-01. Sourav approved the bounded v2
 Consumer/ACL contract, complete frozen identity mapping and distinct profile
-after source review. KONG-1 conformance depth runs independently in
-`feat/kong-conformance-depth`; integration will follow its fail-closed v11
-correction.
+after source review. KONG-1's fail-closed v11 correction is this slice's base.
 
 ## Evidence and target
 
@@ -21,10 +19,19 @@ correction.
   the initial slice below selects only `allow`.
 - The pinned [group lookup](https://github.com/Kong/kong/blob/a643428bc4d5397152164a63bcc0f8bc65fce69d/kong/plugins/acl/groups.lua)
   reads Consumer memberships from ACL records. Source inspection fixes the
-  expected outcomes before any differential target run. Runtime probes remain
-  to be executed before an exact conformance claim.
+  expected outcomes before any differential target run.
+- The pinned [Key Auth schema](https://github.com/Kong/kong/blob/a643428bc4d5397152164a63bcc0f8bc65fce69d/kong/plugins/key-auth/schema.lua)
+  has header, query, and body key sources. The first slice selects the header
+  source with nonempty unique header names, `key_in_header: true`,
+  `key_in_query: false`, and `key_in_body: false`. This makes the required valid
+  credential path concrete under the external identity assumption. Key Auth's
+  `key_in_query` default is true, so omission is outside this slice. The pinned
+  [ACL schema](https://github.com/Kong/kong/blob/a643428bc4d5397152164a63bcc0f8bc65fce69d/kong/plugins/acl/schema.lua)
+  defines exactly one of `allow` or `deny`. `hide_groups_header`, Key Auth
+  `hide_credentials`, and `realm` change response/upstream headers, not the
+  authorization decision; their types are checked and the slice permits them.
 
-## Proposed supported fragment
+## Accepted supported fragment
 
 1. Accept a complete DB-less declarative snapshot with named Consumers, a
    unique complete mapping from each Consumer to its ACL groups, and Key Auth
@@ -34,10 +41,11 @@ correction.
    availability and the binding of a valid credential to its Consumer as
    explicit external identity assumptions; no secret is embedded in a frozen
    artifact or evidence bundle.
-2. On a route in this profile, require exactly one effective enabled HTTP Key
+2. On every active HTTP route in this initial profile, require exactly one effective enabled HTTP Key
    Auth configuration and one effective ACL `allow` configuration. Resolve
    their route/service/global scopes with existing precedence. Require
-   `run_on_preflight: true`, no anonymous fallback initially, and no other
+   `run_on_preflight: true`, the header-only source above, no anonymous fallback,
+   and no other
    authentication plugin or source of `authenticated_groups`. Reject other
    ACL modes, Consumer-scoped plugins, duplicate/unresolved identities,
    incomplete group snapshots and unsupported plugin interactions for the
@@ -73,7 +81,8 @@ correction.
    against the frozen mapping before proving; any mismatch is an explicit
    non-proof. The CI Action must continue to load the contract from the
    protected base, and MCP must retain its config-only frozen interface.
-5. Give this identity-aware slice a distinct assurance profile; preserve v11's
+5. Give this identity-aware slice the distinct
+   `kong-consumer-acl-http-v12` assurance profile; preserve v11's
    meaning for inputs without the new slice. Do not change the report JSON
    schema merely to introduce this contract. Lift a named Consumer witness
    into existing counterexample fields, with group and credential limitations
@@ -91,7 +100,28 @@ must prevent proof. A valid repair restores Alice while denying Bob and
 anonymous requests. The real-Kong harness will probe both router flavors and
 include a mutation control for ACL membership and one for plugin selection.
 
-## Completion criteria and open decision
+## Acceptance evidence and completion criteria
+
+The pinned 3.9.3 target matrix fixes its tuples from the Key Auth/ACL handler
+order and group lookup, then checks each tuple separately from Soundcheck's
+model bound. `bash bench/kong/conformance/run.sh acl` passed **32 exact**
+observations across traditional and traditional_compatible. Alice's valid key
+reached upstream (200), Bob's valid key was rejected by ACL (403), and missing
+or invalid keys were rejected by Key Auth (401). The inverted ACL fixture flips
+Alice/Bob, while removing ACL lets Bob through. A separate scope fixture tests
+global, service, and route Key Auth/ACL precedence; keys for shadowed plugin
+configurations receive 401. These are finite synthetic observations, not
+credential-store or deployment validation.
+
+The version-2 contract regression proves the approved example; inverted
+membership produces a named `consumer:bob` witness with frozen `guests` group;
+removing ACL, using anonymous fallback/preflight bypass, changing frozen
+groups, or selecting query/body keys returns a non-proof. CLI, MCP, repair,
+profile, and evidence adapters have focused regression coverage. The complete
+pinned matrix passed 269 exact, 60 conservative, and 77 unsupported-boundary
+observations plus traditional wildcard-SNI target-load rejection. An active
+ACL fixture with incomplete Consumer extraction is rejected by the model
+oracle before any exact conformance classification.
 
 - Freeze source-derived expectations, then run the pinned 3.9.3 runtime oracle;
   make any mismatch an explicit semantic finding. Add verifier/contract,

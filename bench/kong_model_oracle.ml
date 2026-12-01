@@ -79,6 +79,9 @@ let () =
     match Sys.argv.(2) with
     | "anonymous" -> Ir.Anonymous
     | "authenticated" -> Ir.Authenticated "conformance-user"
+    | value when String.starts_with ~prefix:"consumer:" value ->
+      Ir.Authenticated
+        (String.sub value 9 (String.length value - 9))
     | value ->
       prerr_endline (Printf.sprintf "invalid probe principal %S" value);
       exit 2
@@ -92,9 +95,23 @@ let () =
   (match Validate.check config with
    | Error error -> prerr_endline error; exit 2
    | Ok () -> ());
-  (match Fragment.check config with
+  let active_acl =
+    List.exists
+      (fun (plugin : Ast.plugin) ->
+        plugin.name = "acl" && Plugin_support.active_http plugin)
+      (Plugin_support.all config)
+  in
+  let acl_mode = String.starts_with ~prefix:"consumer:" Sys.argv.(2) || active_acl in
+  (match Fragment.check ~allow_acl:acl_mode config with
    | Error _ -> confirm_unsupported source
    | Ok () -> ());
+  (* A malformed active ACL fixture must not acquire an exact oracle decision
+     merely because Consumer extraction produced an empty list. The missing-ACL
+     mutation remains a generic Key Auth probe. *)
+  (if active_acl then
+     match Consumer_acl.check config with
+     | Error reason -> prerr_endline reason; exit 2
+     | Ok () -> ());
   let headers =
     List.init (Array.length Sys.argv - 9) (fun index ->
         parse_header Sys.argv.(index + 9))
