@@ -309,6 +309,15 @@ let () =
       [step "delete-existing" "old-role";step "create" "old-role"];
     "schema 2 still rejects repeated target",sequence ~version:2 ~requirements:replacement_requirements pair;
     "schema 1 still rejects repeated target",sequence ~version:1 ~requirements:replacement_requirements pair];
+  let duplicate_creates=[step "create" "duplicate";step "create" "duplicate"] in
+  let duplicate_reason version = match S.of_string (json (sequence ~version duplicate_creates)) with
+    | Error reason -> reason | Ok _ -> "accepted repeated target" in
+  List.iter (fun version -> check (Printf.sprintf "schema %d retains legacy duplicate diagnostic" version)
+    (duplicate_reason version=
+      "sequence_contract.steps[1]: duplicate target; each target may be written only once")) [1;2];
+  check "schema 3 has its own repeated-target boundary"
+    (duplicate_reason 3=
+      "sequence_contract.steps[1]: only one adjacent delete-existing then create of the same binding is supported");
   let raw=role "retired" [] in
   List.iter (fun (key,value) ->
     let object_=replace "metadata" (add key value (field "metadata" raw)) raw in

@@ -37,7 +37,9 @@ let of_string source = protect (fun () ->
     (match Hashtbl.find_opt seen key with
     | None -> Hashtbl.add seen key (index,Change_spec.operation change)
     | Some (prior,operation) ->
-      if version<>3 || !replacement<>None || prior<>index-1 ||
+      if version<>3 then
+        reject step_path "duplicate target; each target may be written only once";
+      if !replacement<>None || prior<>index-1 ||
         operation<>Change_spec.Delete_existing || Change_spec.operation change<>Change_spec.Create ||
         not (List.mem target.kind ["RoleBinding";"ClusterRoleBinding"]) then
         reject step_path "only one adjacent delete-existing then create of the same binding is supported";
