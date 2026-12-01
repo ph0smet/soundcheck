@@ -26,15 +26,17 @@ const coreBase = { contract: artifact, assurance_profile: object({ id: string, a
   obligations: array(obligation), report: artifact, result: oneOf(["proved", "violated", "vacuous", "inconsistent", "unknown"]) };
 const verificationManifest = object({ ...coreBase, schema_version: literal(2), config: sourceDigest });
 const comparisonManifest = object({ ...coreBase, schema_version: literal(3), operation: literal("repair_comparison"), inputs: object({ before: sourceDigest, after: sourceDigest }), candidate_report: nullable(artifact) });
-const version = refine(integer, n => n === 1 || n === 2 ? null : "unsupported evidence version");
+const version = refine(integer, n => n >= 1 && n <= 3 ? null : "unsupported evidence version");
+const changeVersion = refine(integer, n => n === 1 || n === 2 ? null : "unsupported change evidence version");
 const z3Version: Validator<{value: string} | {error: string}> = (v,p) => typeof v === "object" && v !== null && "value" in v ? object({value:string})(v,p) : object({error:string})(v,p);
 const outerBase = { schema_version: version, inputs: object({ before: inputDigest, after: inputDigest }), authorization_method: literal("deterministic-native-rbac-policy-coverage"),
   verification: oneOf(["not_executed", "see verification/manifest.json"]), provenance: object({ executable_sha256: digestValidator, ocaml_version: string, z3_version: z3Version }), artifacts: array(sizedArtifact) };
-const changeManifest = object({ ...outerBase, kind: literal("kubernetes-rbac-policy-change-evidence") });
+const changeManifest = object({ ...outerBase, schema_version: changeVersion, kind: literal("kubernetes-rbac-policy-change-evidence") });
 const sequenceBase = { ...outerBase, kind: literal("kubernetes-rbac-policy-sequence-evidence"), phase: oneOf(["preparation","authorization","final_verification","state_invariants","intermediate_preservation","complete"]), failing_step: nullable(nonnegative),
   intermediate_preservation: array(object({ step: nonnegative, status: oneOf(["proved","violated","unknown","not_executed"]), query: safePath, report: nullable(safePath) })) };
 const sequenceManifestV1 = object({ ...sequenceBase, schema_version: literal(1) });
 const sequenceManifestV2 = object({ ...sequenceBase, schema_version: literal(2), state_invariants: array(object({ state: nonnegative, input: inputDigest, status: oneOf(["proved","violated","vacuous","inconsistent","unknown","not_executed"]), verification: nullable(safePath) })) });
+const sequenceManifestV3 = object({ ...sequenceBase, schema_version: literal(3), state_invariants: array(object({ state: nonnegative, input: inputDigest, status: oneOf(["proved","violated","vacuous","inconsistent","unknown","not_executed"]), verification: nullable(safePath) })) });
 
 function ensure(condition: unknown, message: string): asserts condition { if (!condition) throw new Error(message); }
 function same(a: unknown,b:unknown) { return JSON.stringify(a) === JSON.stringify(b); }
@@ -143,7 +145,7 @@ export function validateRbacEvidence(files: Map<string,Buffer>, run: EvidenceRun
   else {
     const report=run.report;
     const raw=json("manifest.json");
-    const m=report.kind==="kubernetes-rbac-policy-change"?changeManifest(raw,"manifest"):report.schema_version===1?sequenceManifestV1(raw,"manifest"):sequenceManifestV2(raw,"manifest");
+    const m=report.kind==="kubernetes-rbac-policy-change"?changeManifest(raw,"manifest"):report.schema_version===1?sequenceManifestV1(raw,"manifest"):report.schema_version===2?sequenceManifestV2(raw,"manifest"):sequenceManifestV3(raw,"manifest");
     manifest=m;
     ensure(m.schema_version===report.schema_version && same(m.inputs,report.inputs),"outer evidence inputs/version mismatch");
     ensure(compareDigest(m.inputs.before,run.baseline!) && compareDigest(m.inputs.after,run.candidate),"outer evidence describes different input bytes");
