@@ -11,6 +11,8 @@ sources:
   traditional: https://github.com/Kong/kong/blob/a643428bc4d5397152164a63bcc0f8bc65fce69d/kong/router/traditional.lua
   compatible: https://github.com/Kong/kong/blob/a643428bc4d5397152164a63bcc0f8bc65fce69d/kong/router/transform.lua
   normalization: https://github.com/Kong/kong/blob/a643428bc4d5397152164a63bcc0f8bc65fce69d/kong/tools/uri.lua
+  router-utils: https://github.com/Kong/kong/blob/a643428bc4d5397152164a63bcc0f8bc65fce69d/kong/router/utils.lua
+  router-atc: https://github.com/Kong/kong/blob/a643428bc4d5397152164a63bcc0f8bc65fce69d/kong/router/atc.lua
   route-typedefs: https://github.com/Kong/kong/blob/a643428bc4d5397152164a63bcc0f8bc65fce69d/kong/db/schema/typedefs.lua
   legacy-paths: https://github.com/Kong/kong/blob/a643428bc4d5397152164a63bcc0f8bc65fce69d/kong/db/migrations/migrate_path_280_300.lua
   request-fields: https://github.com/Kong/kong/blob/a643428bc4d5397152164a63bcc0f8bc65fce69d/kong/router/fields.lua
@@ -58,6 +60,22 @@ controls:
     file: test/plugin_bounds_t.ml
     anchor: 'quota-definite-allow mutation'
     kind: refinement-mutation
+  raw-path-normalization:
+    file: test/path_normalization_t.ml
+    anchor: 'raw-path-normalization mutation survived'
+    kind: refinement-mutation
+  raw-path-oracle:
+    file: test/kong_model_oracle_t.sh
+    anchor: 'Raw-path-normalization mutation control'
+    kind: harness-mutation
+  raw-path-transport:
+    file: test/kong_conformance_harness_t.sh
+    anchor: 'harness raw-path mutation:'
+    kind: harness-mutation
+  sni-routing-boundary:
+    file: test/kong_conformance_harness_t.sh
+    anchor: 'harness SNI mutation:'
+    kind: harness-mutation
 features:
   - code: literal-path-prefix
     class: modeled
@@ -78,14 +96,23 @@ features:
   - code: normalized-request-path
     class: modeled
     rule: Reason over normalized request paths; reject unsupported literal route forms instead of changing their meaning.
-    sources: [normalization, legacy-paths]
+    sources: [normalization, router-utils, traditional, router-atc, legacy-paths]
     lowering: [connectors/kong/path_normalization.ml, connectors/kong/validate.ml, connectors/kong/lower.ml]
     approximation: exact
     regressions: [test/path_normalization_t.ml, test/path_semantics_t.ml]
-    evidence: source-only
-    probes: []
-    controls: []
-    gaps: ['Local normalization and SMT-domain regressions are not an independent live raw-path normalization matrix. Percent/dot/slash interactions need additional target samples.']
+    evidence: modeled-samples
+    probes:
+      - {matrix: paths, name: raw-percent-letter, class: exact, flavors: [traditional, traditional_compatible]}
+      - {matrix: paths, name: raw-percent-dot, class: exact, flavors: [traditional, traditional_compatible]}
+      - {matrix: paths, name: raw-literal-dot, class: exact, flavors: [traditional, traditional_compatible]}
+      - {matrix: paths, name: raw-double-slash, class: exact, flavors: [traditional, traditional_compatible]}
+      - {matrix: paths, name: raw-percent-dot-slash, class: exact, flavors: [traditional, traditional_compatible]}
+      - {matrix: paths, name: raw-reserved-slash, class: exact, flavors: [traditional, traditional_compatible]}
+      - {matrix: paths, name: raw-literal-slash, class: exact, flavors: [traditional, traditional_compatible]}
+      - {matrix: paths, name: raw-traversal-other, class: exact, flavors: [traditional, traditional_compatible]}
+      - {matrix: paths, name: raw-once-only-percent, class: exact, flavors: [traditional, traditional_compatible]}
+    controls: [raw-path-normalization, raw-path-oracle, raw-path-transport]
+    gaps: ['Nine pinned raw-path examples per flavor cover selected percent/dot/slash combinations, not arbitrary URI bytes, malformed escapes, query normalization or all Nginx transport forms. The finite mutation shapes are stage omissions, not a full parser proof.']
   - code: regular-path-regex
     class: modeled
     rule: Only the bounded shared character language is translated; runtime matching remains incomplete even for accepted syntax.
@@ -169,8 +196,11 @@ features:
       - {matrix: mixed, name: sni-exact, class: exact, flavors: [traditional, traditional_compatible]}
       - {matrix: mixed, name: sni-mismatch, class: exact, flavors: [traditional, traditional_compatible]}
       - {matrix: mixed, name: sni-http-bypass, class: exact, flavors: [traditional, traditional_compatible]}
-    controls: []
-    gaps: ['Certificate selection, TLS identity, and wildcard SNI are not established by these exact-name probes. No feature-specific mutation control.']
+      - {matrix: sni, name: sni-edge-match, class: exact, flavors: [traditional]}
+      - {matrix: sni, name: sni-edge-mismatch, class: exact, flavors: [traditional]}
+      - {matrix: sni, name: sni-edge-http-bypass, class: exact, flavors: [traditional]}
+    controls: [sni-routing-boundary]
+    gaps: ['Certificate selection, TLS identity, and wildcard SNI are not established by these exact-name probes. The finite exact-SNI routing mutant tests a missed route, not the full TLS handshake.']
   - code: shared-route-priority
     class: modeled
     rule: Suppress a candidate only where the shared criterion order and complete higher match justify it for both routers.
@@ -452,10 +482,17 @@ features:
     lowering: [connectors/kong/fragment.ml, connectors/kong/assurance.ml]
     approximation: reject
     regressions: [test/sni_routing_t.ml, test/kong_assurance_t.ml]
-    evidence: source-only
-    probes: []
-    controls: []
-    gaps: ['Compatible-only wildcard routing and traditional schema rejection await the pinned target matrix; neither can count as modeled agreement for the shared profile.']
+    evidence: boundary-samples
+    probes:
+      - {matrix: sni, name: wild-sni-suffix-subdomain, class: unsupported, flavors: [traditional_compatible]}
+      - {matrix: sni, name: wild-sni-suffix-deep, class: unsupported, flavors: [traditional_compatible]}
+      - {matrix: sni, name: wild-sni-suffix-apex, class: unsupported, flavors: [traditional_compatible]}
+      - {matrix: sni, name: wild-sni-suffix-lookalike, class: unsupported, flavors: [traditional_compatible]}
+      - {matrix: sni, name: wild-sni-prefix-subdomain, class: unsupported, flavors: [traditional_compatible]}
+      - {matrix: sni, name: wild-sni-prefix-negative, class: unsupported, flavors: [traditional_compatible]}
+      - {matrix: sni, name: wild-sni-http-bypass, class: unsupported, flavors: [traditional_compatible]}
+    controls: [sni-routing-boundary]
+    gaps: ['Traditional config-parse rejection is checked separately by the pinned harness, not counted as a decision probe. Compatible-only wildcard samples establish finite target behavior but no shared-profile model agreement or future profile guarantee.']
   - code: route-stream-match
     class: conservative
     rule: Source/destination criteria outside the HTTP request abstraction leave route matching incomplete and ordering incomparable.

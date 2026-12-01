@@ -150,6 +150,43 @@ let () =
      || Ir.definitely_allows allow_by_default outside_request
   then failwith "concrete policy evaluation admitted a request outside its domain";
 
+  (* Raw-path-normalization mutation control: these fixed expectations follow
+     the pinned URI normalizer and are also target probes in paths-probes.tsv.
+     Each deliberate wrong model input represents one omitted or incorrect
+     normalization stage; the selected route must change. *)
+  let mutation_config =
+    {|services:
+  - name: norm
+    routes:
+    - {name: admin, paths: [/norm/admin]}
+    - {name: encoded-slash, paths: ['/norm/a%2Fb']}
+    - {name: literal-slash, paths: [/norm/a/b]}
+|} in
+  let mutation_policy =
+    match Parse.parse_string mutation_config with
+    | Ok config -> Lower.to_policy config
+    | Error error -> failwith error
+  in
+  let selected path =
+    let request = { outside_request with resource = path } in
+    mutation_policy.rules
+    |> List.filter (Ir.selected mutation_policy request)
+    |> List.map (fun (rule : Ir.rule) -> rule.id)
+    |> List.sort_uniq String.compare
+  in
+  List.iter
+    (fun (label, raw, canonical, intended, mutant) ->
+      if Path_normalization.normalize_literal raw <> canonical then
+        failwith (label ^ ": wrong canonical path");
+      if selected canonical <> [ intended ] then
+        failwith (label ^ ": expected route not selected");
+      if selected mutant = [ intended ] then
+        failwith (label ^ ": raw-path-normalization mutation survived"))
+    [ "skip percent decode", "/norm/%61dmin", "/norm/admin", "admin", "/norm/%61dmin";
+      "skip dot removal", "/norm/a/../admin", "/norm/admin", "admin", "/norm/a/../admin";
+      "skip slash merge", "/norm//admin", "/norm/admin", "admin", "/norm//admin";
+      "decode reserved slash", "/norm/a%2fb", "/norm/a%2Fb", "encoded-slash", "/norm/a/b" ];
+
   let invalid_config =
     "services: [{name: api, routes: [{name: bad, paths: [/admin/%2e%2e/secret]}]}]"
   in

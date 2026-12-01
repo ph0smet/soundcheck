@@ -1,0 +1,19 @@
+_format_version: "3.0"
+# This fixture is valid for traditional_compatible only. Traditional rejects
+# wildcard route SNIs at config validation; run.sh checks that boundary.
+services:
+  - name: sni-upstream
+    url: http://127.0.0.1:8001/status
+    routes:
+      - name: sni-edge-exact
+        paths: [/sni-edge-exact]
+        protocols: [https]
+        snis: [api.example.com]
+      - name: sni-edge-suffix
+        paths: [/sni-edge-suffix]
+        protocols: [https]
+        snis: ['*.example.com']
+      - name: sni-edge-prefix
+        paths: [/sni-edge-prefix]
+        protocols: [https]
+        snis: ['api.*']

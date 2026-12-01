@@ -72,8 +72,9 @@ decision or a conservative wildcard match.
 - Add raw transport paths to the supported `paths` fixture and normalize the
   probe path before feeding the internal model oracle. Authored target tuples
   remain mandatory; the model's candidate/bound check is a second condition.
-- Add a flavor-specific SNI fixture: accepted exact SNI in both flavors,
-  compatible-only wildcard observations with public `unknown`/`unsupported`,
+- Add a flavor-specific SNI fixture: accepted traditional exact SNI alongside
+  the existing exact probes in both flavors, compatible-only wildcard
+  observations with public `unknown`/`unsupported`,
   and a separate traditional config-parse rejection check. Exact error content
   must distinguish the expected schema rejection from another startup failure.
 - Reject wildcard route SNI in the shared v11 fragment, including top-level
@@ -95,4 +96,35 @@ settings. Unsupported and conservative outcomes remain visibly distinct.
 
 ## Acceptance evidence
 
-Pending implementation and execution.
+The pinned runtime confirmed the source-fixed tuples without changing an
+expected result. `bash bench/kong/conformance/run.sh supported` passed with
+83 exact, 32 conservative and 7 unsupported-boundary decision observations.
+An earlier trial with wildcard routes in the common `mixed` fixture failed at
+traditional config load, before any SNI request. The pinned route schema and
+validators explained this failure; the accepted fix separated flavor-specific
+fixtures and preserved the traditional rejection as its own target check.
+The dedicated `sni` selector passed with three traditional exact observations,
+seven compatible-only target/Unsupported observations and traditional config
+rejection containing both `invalid value: *.example.com` and
+`invalid value: api.*`. The nine new raw-path cases passed in each router flavor
+(18 exact observations). `bash scripts/check.sh conformance` then passed the
+complete matrix: **237 exact, 60 conservative, 77 unsupported-boundary**
+decision observations, plus the separately checked traditional config rejection.
+The full local run log is retained outside the repository at
+`/private/tmp/soundcheck-kong1-full-conformance.log`; CI retains its own log
+artifact. This evidence is finite target execution, not a universal
+conformance certificate.
+
+Focused local regressions passed for the wildcard fragment/profile boundary,
+path normalization, model-oracle source/raw-path protocol (28 checks), semantic
+inventory integrity (42 entries; 13 source-only, 27 modeled-sample, two
+boundary-sample), and Docker-free harness lifecycle/mutation controls. The
+feature mutants removed raw transport preservation, omitted percent/dot/slash
+normalization or decoded a reserved slash, suppressed an exact or compatible wildcard
+SNI target match, falsely accepted traditional wildcard configuration, or substituted
+an unrelated parser failure; each selected regression rejected its fault.
+
+The first commit, `a8a5ec7` (shared v11 fail-closed correction), passed
+`bash scripts/check-commit.sh HEAD` in a clean detached worktree. The second
+commit's full regression and clean-commit evidence, PR review and CI status are
+recorded in the PR/handoff rather than inferred from these focused checks.

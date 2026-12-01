@@ -10,9 +10,9 @@ EXACT_COUNT=0
 CONSERVATIVE_COUNT=0
 UNSUPPORTED_COUNT=0
 if [[ $# -gt 1 || ( "$MATRIX" != all && "$MATRIX" != routing && "$MATRIX" != auth &&
-      "$MATRIX" != supported && "$MATRIX" != boundaries && "$MATRIX" != plugins &&
+      "$MATRIX" != supported && "$MATRIX" != paths && "$MATRIX" != sni && "$MATRIX" != boundaries && "$MATRIX" != plugins &&
       "$MATRIX" != ip && "$MATRIX" != termination && "$MATRIX" != oss-auth ) ]]; then
-  echo "Usage: run.sh [all|routing|auth|supported|boundaries|plugins|ip|termination|oss-auth]" >&2
+  echo "Usage: run.sh [all|routing|auth|supported|paths|sni|boundaries|plugins|ip|termination|oss-auth]" >&2
   exit 2
 fi
 
@@ -314,14 +314,17 @@ for flavor in traditional traditional_compatible; do
     port=18001
     tls_port=18444
   fi
-  for matrix in routing auth paths mixed reducer category hosts boundaries ip termination oss-auth; do
+  for matrix in routing auth paths mixed reducer category hosts sni boundaries ip termination oss-auth; do
     case "$MATRIX/$matrix" in
-      all/*|routing/routing|auth/auth|supported/paths|supported/mixed|supported/reducer|supported/category|supported/hosts|boundaries/boundaries|plugins/auth|plugins/ip|plugins/termination|plugins/oss-auth|ip/ip|termination/termination|oss-auth/oss-auth) ;;
+      all/*|routing/routing|auth/auth|supported/paths|supported/mixed|supported/reducer|supported/category|supported/hosts|supported/sni|paths/paths|sni/sni|boundaries/boundaries|plugins/auth|plugins/ip|plugins/termination|plugins/oss-auth|ip/ip|termination/termination|oss-auth/oss-auth) ;;
       *) continue ;;
     esac
     if [[ "$matrix" == routing ]]; then
       config="$SCRIPT_DIR/kong.yaml"
       probes="$SCRIPT_DIR/probes.tsv"
+    elif [[ "$matrix" == sni && "$flavor" == traditional ]]; then
+      config="$SCRIPT_DIR/sni-traditional.yaml"
+      probes="$SCRIPT_DIR/sni-probes.tsv"
     else
       config="$SCRIPT_DIR/$matrix.yaml"
       probes="$SCRIPT_DIR/$matrix-probes.tsv"
@@ -329,4 +332,22 @@ for flavor in traditional traditional_compatible; do
     run_flavor "$flavor" "$port" "$tls_port" "$matrix" "$config" "$probes"
   done
 done
+if [[ "$MATRIX" == all || "$MATRIX" == supported || "$MATRIX" == sni ]]; then
+  # This is a target config-validation observation, not a decision probe.
+  # Require the exact schema reason so a Docker/entrypoint failure cannot pass.
+  if rejection="$(docker run --rm --env KONG_DATABASE=off \
+      --env KONG_ROUTER_FLAVOR=traditional \
+      --volume "$SCRIPT_DIR/sni.yaml:/kong/declarative/kong.yml:ro" \
+      "$KONG_IMAGE" kong config parse /kong/declarative/kong.yml 2>&1)"; then
+    echo "Traditional Kong unexpectedly accepted wildcard route SNI" >&2
+    exit 1
+  fi
+  if [[ "$rejection" != *"in 'snis':"* ||
+        "$rejection" != *"invalid value: *.example.com"* ||
+        "$rejection" != *"invalid value: api.*"* ]]; then
+    echo "Traditional SNI rejection had an unexpected reason: $rejection" >&2
+    exit 1
+  fi
+  echo "ok [traditional/sni/invalid-config] wildcard route SNI rejected"
+fi
 echo "Kong conformance checks passed (matrix: $MATRIX; exact=$EXACT_COUNT conservative=$CONSERVATIVE_COUNT unsupported-boundary=$UNSUPPORTED_COUNT)"

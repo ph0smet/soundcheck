@@ -1,0 +1,11 @@
+_format_version: "3.0"
+# Traditional accepts exact route SNIs. Wildcard acceptance is checked as an
+# expected config-parse failure using sni.yaml, not as a decision probe.
+services:
+  - name: sni-upstream
+    url: http://127.0.0.1:8001/status
+    routes:
+      - name: sni-edge-exact
+        paths: [/sni-edge-exact]
+        protocols: [https]
+        snis: [api.example.com]
