@@ -1,0 +1,5 @@
+# Baseline: cluster-wide ConfigMap get for the config-reader ServiceAccount.
+mode: global
+targetNamespaces:
+  - team-a
+  - team-b

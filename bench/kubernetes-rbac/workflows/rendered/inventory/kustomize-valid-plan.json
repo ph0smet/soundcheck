@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "kind": "kubernetes-rbac-inventory",
+  "sources": [
+    {
+      "id": "rendered-overlay",
+      "path": "../prepared/kustomize-valid.json",
+      "sha256": "0dae2758e9f2fa31f4eeb47805a28ab56b157447bc10582e26c09748ed550838",
+      "format": "json",
+      "source_type": "supplied",
+      "source_version": "kubectl-v1.33.1-kustomize-v5.6.0"
+    },
+    {
+      "id": "outside-chart",
+      "path": "../supplemental.yaml",
+      "sha256": "467d690083ae5ef2d8d8e4aff8640b130c046b7fc1b645c1f15047f1fc84d0b2",
+      "format": "yaml",
+      "source_type": "supplied",
+      "source_version": "reviewed-synthetic-ops-v1"
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+# Unsupported RBAC API versions must not be dropped by --rbac-only selection.
+apiVersion: rbac.authorization.k8s.io/v2
+kind: ClusterRole
+metadata:
+  name: future-rbac-version
+rules:
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    verbs: ["get"]
