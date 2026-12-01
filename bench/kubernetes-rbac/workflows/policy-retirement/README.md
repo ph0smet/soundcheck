@@ -77,6 +77,34 @@ Additional frozen controls use `repaired.json`:
   `revoked-actor-after.json` deletes the deployer's own binding first. The next
   operation fails authorization from its immediately preceding state.
 
+## Replace a binding under its existing name
+
+`same-name-contract.json` freezes schema-3 deletion and immediate recreation
+of RoleBinding `team-a/active`, changing `roleRef` from `old-access` to
+`new-access`. The named `required-config` must-allow clause holds at S0, after
+the complete deletion at S1, and after creation at S2. In
+`same-name-before.json` → `same-name-repaired.json`, a separate `backup`
+binding retains the application's grant during the gap, so the result is
+`valid_sequence`.
+
+```sh
+dune exec soundcheck -- rbac sequence \
+  bench/kubernetes-rbac/workflows/policy-retirement/same-name-before.json \
+  bench/kubernetes-rbac/workflows/policy-retirement/same-name-repaired.json \
+  --contract bench/kubernetes-rbac/workflows/policy-retirement/same-name-contract.json \
+  --format json
+```
+
+The same contract with `same-name-gap-before.json` and
+`same-name-gap-repaired.json` has no backup binding. Its final access passes,
+but S1 fails `required-config` as `invariant_failed`. The matching
+`same-name-cluster-*` fixtures exercise a ClusterRoleBinding pair. Creation
+uses the gap state's actor authority, including its `create` and bind/coverage
+prerequisites; deleting an actor's own authority cannot bootstrap creation.
+The [pinned native reference corpus](../../policy-retirement/README.md)
+checks these and the parser/roleRef rejection controls before comparing
+Soundcheck. These fixtures do not establish a live rollout.
+
 ## Retire one object
 
 `delete-contract.json` deletes only `old-app` from `delete-before.json` to

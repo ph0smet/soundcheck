@@ -64,8 +64,12 @@ func policySequenceSingle(spec policySequenceSpec, step policySequenceStep) []by
 	if step.Target.Namespace != "" {
 		namespace = step.Target.Namespace
 	}
+	version := spec.SchemaVersion
+	if version == 3 {
+		version = 2
+	}
 	data, err := json.Marshal(map[string]interface{}{
-		"schema_version": spec.SchemaVersion, "kind": "kubernetes-rbac-policy-change", "actor": spec.Actor,
+		"schema_version": version, "kind": "kubernetes-rbac-policy-change", "actor": spec.Actor,
 		"operation": step.Operation, "requirements": spec.Requirements,
 		"target": map[string]interface{}{"kind": step.Target.Kind, "namespace": namespace, "name": step.Target.Name}})
 	if err != nil {
@@ -80,34 +84,43 @@ func decodePolicySequenceSpec(data []byte) (policySequenceSpec, error) {
 	if err != nil || len(strictErrors) != 0 {
 		return spec, fmt.Errorf("invalid sequence contract: %v %v", err, strictErrors)
 	}
-	if (spec.SchemaVersion != 1 && spec.SchemaVersion != 2) || spec.Kind != "kubernetes-rbac-policy-sequence" || len(spec.Steps) < 1 || len(spec.Steps) > 16 {
-		return spec, fmt.Errorf("expected sequence schema 1 or 2 with 1..16 steps")
+	if (spec.SchemaVersion != 1 && spec.SchemaVersion != 2 && spec.SchemaVersion != 3) || spec.Kind != "kubernetes-rbac-policy-sequence" || len(spec.Steps) < 1 || len(spec.Steps) > 16 {
+		return spec, fmt.Errorf("expected sequence schema 1, 2 or 3 with 1..16 steps")
 	}
 	var rawContract map[string]json.RawMessage
 	json.Unmarshal(data, &rawContract)
 	_, hasInvariants := rawContract["invariants"]
-	if spec.SchemaVersion == 1 && hasInvariants || spec.SchemaVersion == 2 && (!hasInvariants || spec.Invariants == nil) {
-		return spec, fmt.Errorf("invariants is required only for schema 2 and must be an array")
+	if spec.SchemaVersion == 1 && hasInvariants || spec.SchemaVersion >= 2 && (!hasInvariants || spec.Invariants == nil) {
+		return spec, fmt.Errorf("invariants is required for sequence schemas 2 and 3 and must be an array")
 	}
-	if spec.SchemaVersion == 2 {
+	if spec.SchemaVersion >= 2 {
 		var requirements struct {
 			Clauses []struct {
 				Name string `json:"name"`
+				Kind string `json:"kind"`
 			} `json:"clauses"`
 		}
 		if err := json.Unmarshal(spec.Requirements, &requirements); err != nil {
 			return spec, err
 		}
-		clauses := map[string]bool{}
+		clauses := map[string]string{}
 		for _, clause := range requirements.Clauses {
-			clauses[clause.Name] = true
+			clauses[clause.Name] = clause.Kind
 		}
 		selected := map[string]bool{}
+		mustAllow := false
 		for _, name := range spec.Invariants {
-			if !clauses[name] || selected[name] {
+			kind, exists := clauses[name]
+			if !exists || selected[name] {
 				return spec, fmt.Errorf("invariants must name distinct existing access clauses")
 			}
+			if kind == "must_allow" {
+				mustAllow = true
+			}
 			selected[name] = true
+		}
+		if spec.SchemaVersion == 3 && !mustAllow {
+			return spec, fmt.Errorf("schema 3 requires a named must_allow invariant")
 		}
 	}
 	var raw struct {
@@ -116,7 +129,8 @@ func decodePolicySequenceSpec(data []byte) (policySequenceSpec, error) {
 	if err := json.Unmarshal(data, &raw); err != nil {
 		return spec, err
 	}
-	seen := map[string]bool{}
+	seen := map[string]int{}
+	replacement := false
 	for index, step := range spec.Steps {
 		var rawStep map[string]json.RawMessage
 		if err := json.Unmarshal(raw.Steps[index], &rawStep); err != nil || len(rawStep) != 2 {
@@ -124,19 +138,57 @@ func decodePolicySequenceSpec(data []byte) (policySequenceSpec, error) {
 		}
 		// Preserve raw namespace null/string representation for the single-write
 		// decoder, rather than silently normalizing malformed target fields.
-		value := map[string]interface{}{"schema_version": spec.SchemaVersion, "kind": "kubernetes-rbac-policy-change",
+		version := spec.SchemaVersion
+		if version == 3 {
+			version = 2
+		}
+		value := map[string]interface{}{"schema_version": version, "kind": "kubernetes-rbac-policy-change",
 			"actor": spec.Actor, "operation": step.Operation, "target": rawStep["target"], "requirements": spec.Requirements}
 		encoded, _ := json.Marshal(value)
 		if _, _, err := decodePolicyChangeSpec(encoded); err != nil {
 			return spec, fmt.Errorf("step %d: %w", index+1, err)
 		}
 		key := policySequenceKey(step.Target)
-		if seen[key] {
-			return spec, fmt.Errorf("duplicate target at step %d", index+1)
+		if prior, found := seen[key]; found {
+			if spec.SchemaVersion != 3 || replacement || prior != index-1 ||
+				spec.Steps[prior].Operation != "delete-existing" || step.Operation != "create" ||
+				(step.Target.Kind != "RoleBinding" && step.Target.Kind != "ClusterRoleBinding") {
+				return spec, fmt.Errorf("unsupported repeated target at step %d", index+1)
+			}
+			replacement = true
+		} else {
+			seen[key] = index
 		}
-		seen[key] = true
+	}
+	if spec.SchemaVersion == 3 && !replacement {
+		return spec, fmt.Errorf("schema 3 requires one adjacent same-name binding delete then create pair")
 	}
 	return spec, nil
+}
+
+func policySequenceRoleRefChanged(old, replacement []byte, kind string) (bool, error) {
+	switch kind {
+	case "RoleBinding":
+		var before, after rbacv1.RoleBinding
+		if err := json.Unmarshal(old, &before); err != nil {
+			return false, err
+		}
+		if err := json.Unmarshal(replacement, &after); err != nil {
+			return false, err
+		}
+		return before.RoleRef != after.RoleRef, nil
+	case "ClusterRoleBinding":
+		var before, after rbacv1.ClusterRoleBinding
+		if err := json.Unmarshal(old, &before); err != nil {
+			return false, err
+		}
+		if err := json.Unmarshal(replacement, &after); err != nil {
+			return false, err
+		}
+		return before.RoleRef != after.RoleRef, nil
+	default:
+		return false, fmt.Errorf("same-name replacement requires a binding")
+	}
 }
 
 // Complete snapshots resolve every binding, not only bindings for the caller.
@@ -247,7 +299,7 @@ func policySequencePlan(before, after, contract []byte) (policySequenceSpec, []j
 	if err != nil {
 		return spec, nil, err
 	}
-	if spec.SchemaVersion == 2 {
+	if spec.SchemaVersion >= 2 {
 		for _, data := range [][]byte{before, after} {
 			if err := policyRetirementInventoryBoundary(data); err != nil {
 				return spec, nil, err
@@ -286,11 +338,29 @@ func policySequencePlan(before, after, contract []byte) (policySequenceSpec, []j
 	states := []json.RawMessage{append(json.RawMessage{}, before...)}
 	for index, step := range spec.Steps {
 		replacement, exists := right[policySequenceKey(step.Target)]
+		pairStart := spec.SchemaVersion == 3 && step.Operation == "delete-existing" && index+1 < len(spec.Steps) &&
+			spec.Steps[index+1].Operation == "create" && policySequenceKey(step.Target) == policySequenceKey(spec.Steps[index+1].Target)
 		if !exists && step.Operation != "delete-existing" {
 			return spec, nil, fmt.Errorf("step %d target is absent from final inventory", index+1)
 		}
-		if exists && step.Operation == "delete-existing" {
+		if exists && step.Operation == "delete-existing" && !pairStart {
 			return spec, nil, fmt.Errorf("deleted target is present in final inventory")
+		}
+		if pairStart {
+			old, found := left[policySequenceKey(step.Target)]
+			if !found {
+				return spec, nil, fmt.Errorf("same-name binding target is absent from baseline")
+			}
+			changed, err := policySequenceRoleRefChanged(old, replacement, step.Target.Kind)
+			if err != nil {
+				return spec, nil, err
+			}
+			if !changed {
+				return spec, nil, fmt.Errorf("same-name binding replacement requires a changed roleRef")
+			}
+		}
+		if step.Operation == "delete-existing" {
+			replacement = nil
 		}
 		next, err := policySequenceInstall(states[len(states)-1], step.Target, replacement)
 		if err != nil {

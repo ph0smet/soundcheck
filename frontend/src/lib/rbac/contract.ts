@@ -10,6 +10,7 @@ export const bool: Validator<boolean> = (value, path) => {
 export const nonnegative = refine(integer, (n) => n >= 0 ? null : "expected nonnegative integer");
 export const sha256 = refine(string, (s) => /^[0-9a-f]{64}$/.test(s) ? null : "expected SHA-256");
 const outerVersion = refine(integer, (n) => n === 1 || n === 2 ? null : "unsupported outer schema");
+const sequenceVersion = refine(integer, (n) => n >= 1 && n <= 3 ? null : "unsupported sequence schema");
 const frozen = object({ schema_version: integer, kind: string, canonical: string });
 export const inputDigest = object({ sha256, bytes: nonnegative });
 const inputs = object({ before: inputDigest, after: inputDigest });
@@ -85,8 +86,9 @@ const sequenceBase = { ...common, kind: literal("kubernetes-rbac-policy-sequence
 };
 const sequenceV1 = object({ ...sequenceBase, schema_version: literal(1) });
 const sequenceV2 = object({ ...sequenceBase, schema_version: literal(2), state_invariants: array(invariant) });
+const sequenceV3 = object({ ...sequenceBase, schema_version: literal(3), state_invariants: array(invariant) });
 export type RbacChangeReport = Infer<typeof changeShape>;
-export type RbacSequenceReport = Infer<typeof sequenceV1> | Infer<typeof sequenceV2>;
+export type RbacSequenceReport = Infer<typeof sequenceV1> | Infer<typeof sequenceV2> | Infer<typeof sequenceV3>;
 export type RbacReport = RbacVerifyReport | RbacChangeReport | RbacSequenceReport;
 
 export function jsonEqual(a: unknown, b: unknown): boolean {
@@ -134,13 +136,24 @@ function statusProblem(status: string, report: VerifyReport | null) {
 }
 export const rbacSequenceReport: Validator<RbacSequenceReport> = (value, path) => {
   const r = typeof value === "object" && value !== null && "schema_version" in value && value.schema_version === 1
-    ? sequenceV1(value, path) : sequenceV2(value, path);
+    ? sequenceV1(value, path) : typeof value === "object" && value !== null && "schema_version" in value && value.schema_version === 2
+      ? sequenceV2(value, path) : sequenceV3(value, path);
   const fail = (reason: string): never => { throw new SchemaError(path, reason); };
   const problem = outerProblem(r); if (problem) fail(problem);
   const invariants = "state_invariants" in r ? r.state_invariants : [];
-  const declared = object({ schema_version: outerVersion, kind: literal("kubernetes-rbac-policy-sequence"), actor: string, steps: array(object({ operation, target })), requirements: (v: unknown) => v }, r.schema_version === 2 ? { invariants: array(string) } : {})(JSON.parse(r.frozen_spec!.canonical), "canonical sequence");
+  const declared = object({ schema_version: sequenceVersion, kind: literal("kubernetes-rbac-policy-sequence"), actor: string, steps: array(object({ operation, target })), requirements: (v: unknown) => v }, r.schema_version >= 2 ? { invariants: array(string) } : {})(JSON.parse(r.frozen_spec!.canonical), "canonical sequence");
   const selected = "invariants" in declared ? declared.invariants : undefined;
-  if (r.schema_version === 2 && !Array.isArray(selected)) fail("schema 2 lacks frozen invariant selection");
+  if (declared.schema_version !== r.schema_version) fail("canonical sequence version differs from report");
+  if (r.schema_version >= 2 && !Array.isArray(selected)) fail("sequence lacks frozen invariant selection");
+  if (r.schema_version === 3) {
+    const clauses = (declared.requirements as {clauses?: {name:string;kind:string}[]}).clauses;
+    if (!Array.isArray(clauses) || !Array.isArray(selected) || !clauses.some(c => c.kind === "must_allow" && selected.includes(c.name))) fail("schema 3 lacks a named must-allow gap invariant");
+    const keys = declared.steps.map(s => JSON.stringify(s.target));
+    const paired = declared.steps.findIndex((s, i) => s.operation === "delete-existing" &&
+      declared.steps[i + 1]?.operation === "create" && keys[i] === keys[i + 1] &&
+      ["RoleBinding", "ClusterRoleBinding"].includes(s.target.kind));
+    if (paired < 0 || keys.some((key, i) => keys.indexOf(key) !== i && i !== paired + 1)) fail("schema 3 lacks one adjacent same-name binding replacement");
+  }
   if (r.phase !== "preparation" && (r.steps.length !== declared.steps.length || r.intermediate_preservation.length !== declared.steps.length - 1 || invariants.length !== (Array.isArray(selected) && selected.length ? declared.steps.length + 1 : 0))) fail("incomplete frozen sequence plan");
   if (r.steps.some((s,i) => s.operation !== declared.steps[i]?.operation || !jsonEqual(s.target,declared.steps[i]?.target))) fail("reported steps differ from frozen order/targets");
   const req = declared.requirements as { schema_version: number };
@@ -196,8 +209,8 @@ const domains8 = array(object({ ...subresourceBase, operations: array(object({ .
 export const rbacProfile: Validator<RbacProfile> = (v, p) => {
   if (typeof v !== "object" || v === null || !("id" in v) || typeof v.id !== "string") throw new SchemaError(p, "expected profile");
   let parsed: unknown;
-  if (/^kubernetes-rbac-v1\.34-policy-(change|sequence)-v[12]$/.test(v.id)) {
-    const shape = { schema_version: outerVersion, id: string, kubernetes_version: literal("1.34.0"), authorization_method: literal("deterministic-native-rbac-policy-coverage"), scope: string, assumptions: array(string) };
+  if (/^kubernetes-rbac-v1\.34-policy-(change-v[12]|sequence-v[123])$/.test(v.id)) {
+    const shape = { schema_version: v.id.includes("sequence") ? sequenceVersion : outerVersion, id: string, kubernetes_version: literal("1.34.0"), authorization_method: literal("deterministic-native-rbac-policy-coverage"), scope: string, assumptions: array(string) };
     parsed = v.id.includes("sequence") ? object({ ...shape, max_steps: literal(16) })(v, p) : object(shape)(v, p);
     const r = parsed as RbacProfile;
     if (!r.id.endsWith(`-v${r.schema_version}`)) throw new SchemaError(p, "profile version mismatch");

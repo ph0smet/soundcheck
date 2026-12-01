@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Pinned ordinary policy deletion, mixed migration and persistent-clause checks.
+"""Pinned policy deletion, migration, same-name replacement and persistent-clause checks.
 
 All fixture decisions are declared here and frozen by generate.py before native
 or production execution. Native states are independently reconstructed; no
@@ -41,8 +41,8 @@ def requirements(changes=()):
     return sequence.requirements(changes)
 
 
-def contract(steps, requirement=None, invariants=(), mode='sequence'):
-    value = dict(schema_version=2, kind=SEQUENCE_KIND if mode=='sequence' else CHANGE_KIND,
+def contract(steps, requirement=None, invariants=(), mode='sequence',version=2):
+    value = dict(schema_version=version, kind=SEQUENCE_KIND if mode=='sequence' else CHANGE_KIND,
                  actor='deployer', requirements=copy.deepcopy(requirement or requirements()))
     if mode=='sequence': value.update(steps=copy.deepcopy(steps), invariants=list(invariants))
     else:
@@ -82,9 +82,9 @@ def single_case(case,index,states=None):
 
 
 def case(id_,before,after,steps,decisions,mode='sequence',requirement=None,invariants=(),result=None,phase=None,
-         failing_step=None,witness=None,state_checks=()):
+         failing_step=None,witness=None,state_checks=(),version=2):
     value=dict(id=id_,mode=mode,before=snapshot(before),after=snapshot(after),
-        contract=contract(steps,requirement,invariants,mode),expected=dict(steps=[],witness=witness,state_checks=copy.deepcopy(list(state_checks))))
+        contract=contract(steps,requirement,invariants,mode,version),expected=dict(steps=[],witness=witness,state_checks=copy.deepcopy(list(state_checks))))
     states=states_for(value)
     for index,decision in enumerate(decisions):
         initial,special,covered=decision
@@ -227,6 +227,63 @@ def cases():
     many=[role('Role','retire-'+str(i),'team-a',[future]) for i in range(16)]
     result.append(case('sixteen-deletions',common+broad+many,common+broad,
         [step('Role','delete-existing','retire-'+str(i)) for i in range(16)],[(True,None,None)]*16))
+    result.extend(replacement_cases())
+    return result
+
+
+def replacement_cases():
+    """Frozen schema-3 expectations; native/production outcomes are audited later."""
+    policy=lambda verbs,resources:rule(verbs,[GROUP],resources)
+    access=rule(names=['settings'])
+    old=role('Role','old-access','team-a',[access])
+    new=role('Role','new-access','team-a',[access])
+    active_old=binding('RoleBinding','active','team-a','Role','old-access','app')
+    active_new=binding('RoleBinding','active','team-a','Role','new-access','app')
+    backup=binding('RoleBinding','backup','team-a','Role','old-access','app')
+    pair=[step('RoleBinding','delete-existing','active'),step('RoleBinding','create','active')]
+    scoped=requirements([change.controller.scope(names=['settings'])])
+    grants=[policy(['create','delete'],['rolebindings']),policy(['bind'],['roles'])]
+    actor=authority(grants)
+    checks=[check(s,'required-config','Allow') for s in range(3)]
+    result=[case('same-name-binding-with-backup',actor+[old,new,active_old,backup],actor+[old,new,active_new,backup],
+        pair,[(True,None,None),(True,True,None)],version=3,requirement=scoped,invariants=['required-config'],state_checks=checks)]
+    gap_checks=[check(s,'required-config','NoOpinion' if s==1 else 'Allow') for s in range(3)]
+    gap_witness=dict(state=1,kind='configmaps',operation='get',user='app',before='Allow',after='NoOpinion',
+        failed='required-config',origins=[])
+    result.append(case('same-name-binding-gap-loses-required-access',actor+[old,new,active_old],actor+[old,new,active_new],
+        pair,[(True,None,None),(True,True,None)],version=3,requirement=scoped,invariants=['required-config'],
+        result='invariant_failed',phase='state_invariants',failing_step=1,witness=gap_witness,state_checks=gap_checks))
+    no_delete=authority([policy(['create'],['rolebindings']),policy(['bind'],['roles'])])
+    result.append(case('same-name-binding-missing-delete',no_delete+[old,new,active_old,backup],
+        no_delete+[old,new,active_new,backup],pair,[(False,None,None),(True,True,None)],version=3,
+        requirement=scoped,invariants=['required-config'],state_checks=checks))
+    no_create=authority([policy(['delete'],['rolebindings']),policy(['bind'],['roles'])])
+    result.append(case('same-name-binding-missing-create',no_create+[old,new,active_old,backup],
+        no_create+[old,new,active_new,backup],pair,[(True,None,None),(False,None,None)],version=3,
+        requirement=scoped,invariants=['required-config'],state_checks=checks))
+    no_bind=authority([policy(['create','delete'],['rolebindings'])])
+    result.append(case('same-name-binding-missing-bind-and-coverage',no_bind+[old,new,active_old,backup],
+        no_bind+[old,new,active_new,backup],pair,[(True,None,None),(True,False,False)],version=3,
+        requirement=scoped,invariants=['required-config'],state_checks=checks))
+    delegated=role('ClusterRole','delegated',rules=grants+[access])
+    self_old=binding('RoleBinding','active','team-a','ClusterRole','delegated','app')
+    self_old['subjects'].append(dict(apiGroup=GROUP,kind='User',name='deployer'))
+    self_new=copy.deepcopy(active_new)
+    self_new['subjects'].append(dict(apiGroup=GROUP,kind='User',name='deployer'))
+    result.append(case('same-name-binding-self-revoked-authority',[delegated,old,new,self_old,backup],
+        [delegated,old,new,self_new,backup],pair,[(True,None,None),(False,None,None)],version=3,
+        requirement=scoped,invariants=['required-config'],state_checks=checks))
+    cluster_old=role('ClusterRole','old-cluster',rules=[access])
+    cluster_new=role('ClusterRole','new-cluster',rules=[access])
+    cluster_active_old=binding('ClusterRoleBinding','active-cluster',role_name='old-cluster',subject='app')
+    cluster_active_new=binding('ClusterRoleBinding','active-cluster',role_name='new-cluster',subject='app')
+    cluster_backup=binding('ClusterRoleBinding','backup-cluster',role_name='old-cluster',subject='app')
+    cluster_actor=authority([policy(['create','delete'],['clusterrolebindings']),policy(['bind'],['clusterroles'])])
+    cluster_pair=[step('ClusterRoleBinding','delete-existing','active-cluster'),
+        step('ClusterRoleBinding','create','active-cluster')]
+    result.append(case('same-name-cluster-binding-with-backup',cluster_actor+[cluster_old,cluster_new,cluster_active_old,cluster_backup],
+        cluster_actor+[cluster_old,cluster_new,cluster_active_new,cluster_backup],cluster_pair,
+        [(True,None,None),(True,True,None)],version=3,requirement=scoped,invariants=['required-config'],state_checks=checks))
     return result
 
 
@@ -250,7 +307,7 @@ def rejections():
         elif name=='invariants-non-string':spec['invariants']=[True]
         elif name=='v1-invariants':spec['schema_version']=1
         elif name=='v1-delete':spec['schema_version']=1;spec.pop('invariants')
-        elif name=='unknown-version':spec['schema_version']=3
+        elif name=='unknown-version':spec['schema_version']=4
         elif name=='patch':spec['steps'][0]['operation']='patch'
         elif name=='delete-options':spec['steps'][2]['delete_options']={'propagationPolicy':'Foreground'}
         elif name in ['finalizers','ownerReferences','deletionTimestamp']:before[0]['metadata'][name]=None
@@ -274,6 +331,27 @@ def rejections():
         elif name=='single-retained':value['after']['items'].append(copy.deepcopy(value['before']['items'][-1]))
         elif name=='single-extra-removal':value['after']['items'].pop(2)
         else:value['before']['items'][-1]['metadata']['finalizers']=[]
+        result.append(value)
+    replacement=next(c for c in cases() if c['id']=='same-name-binding-with-backup')
+    for name in ['replacement-unresolved-role','replacement-unchanged-role-ref','replacement-direct-role-ref-update',
+                 'replacement-nonadjacent-pair','replacement-multiple-pairs','replacement-role-pair',
+                 'replacement-missing-must-allow','replacement-v2-repeated-target','replacement-v1-repeated-target']:
+        value=copy.deepcopy(replacement);value['id']=name;spec=value['contract']
+        if name=='replacement-unresolved-role':
+            next(obj for obj in value['after']['items'] if key(obj)==('RoleBinding','team-a','active'))['roleRef']['name']='missing'
+        elif name=='replacement-unchanged-role-ref':
+            next(obj for obj in value['after']['items'] if key(obj)==('RoleBinding','team-a','active'))['roleRef']['name']='old-access'
+        elif name=='replacement-direct-role-ref-update':
+            spec['schema_version']=2;spec['steps']=[step('RoleBinding','update-existing','active')]
+        elif name=='replacement-nonadjacent-pair':
+            spec['steps']=[spec['steps'][0],step('Role','create','middle'),spec['steps'][1]]
+        elif name=='replacement-multiple-pairs':
+            spec['steps'] += [step('RoleBinding','delete-existing','backup'),step('RoleBinding','create','backup')]
+        elif name=='replacement-role-pair':
+            spec['steps']=[step('Role','delete-existing','old-access'),step('Role','create','old-access')]
+        elif name=='replacement-missing-must-allow':spec['invariants']=['forbidden-secrets']
+        elif name=='replacement-v2-repeated-target':spec['schema_version']=2
+        else:spec['schema_version']=1;spec.pop('invariants')
         result.append(value)
     return result
 
@@ -339,7 +417,8 @@ def audit_native(execution,case):
     require(type(value['state_count']) is int and value['state_count']==len(states) and encoded(value['states'])==encoded(states),'Native state derivation differs')
     require(value['failed_step'] is None if expected['failed_step'] is None else
             type(value['failed_step']) is int and value['failed_step']==expected['failed_step'],'Wrong native failing step')
-    require(isinstance(value['steps'],list) and len(value['steps'])==len(expected['steps']),'Native omitted or invented an executed step')
+    executed_steps=expected['failed_step'] or len(expected['steps'])
+    require(isinstance(value['steps'],list) and len(value['steps'])==executed_steps,'Native omitted or invented an executed step')
     for index,entry in enumerate(value['steps']):
         require(isinstance(entry,dict) and set(entry)=={'index','before_sha256','after_sha256','native'}
             and type(entry['index']) is int and entry['index']==index+1,'Wrong native step identity')
@@ -425,8 +504,8 @@ def normalized_contract(spec):
 
 def audit_frozen(frozen,spec):
     require(isinstance(frozen,dict) and set(frozen)=={'schema_version','kind','canonical'} and
-        type(frozen['schema_version']) is int and frozen['schema_version']==2 and frozen['kind']==spec['kind']
-        and isinstance(frozen['canonical'],str),'Missing schema-2 frozen identity')
+        type(frozen['schema_version']) is int and frozen['schema_version']==spec['schema_version'] and frozen['kind']==spec['kind']
+        and isinstance(frozen['canonical'],str),'Missing frozen identity')
     require(encoded(normalized_contract(strict_json(frozen['canonical'])))==encoded(normalized_contract(spec)),
         'Frozen actor/targets/order/invariants/requirements changed')
 
@@ -461,10 +540,10 @@ def audit_production(execution,case,native,state_sources):
     if mode=='change':fields|={'authorization'}
     else:fields|={'phase','failing_step','states','steps','intermediate_preservation','state_invariants'}
     require(type(execution.get('returncode')) is int and execution['returncode']==(0 if expected['result'].startswith('valid_') else 3),'Wrong retirement gate exit')
-    require(isinstance(value,dict) and set(value)==fields and type(value['schema_version']) is int and value['schema_version']==2
+    require(isinstance(value,dict) and set(value)==fields and type(value['schema_version']) is int and value['schema_version']==spec['schema_version']
         and value['kind']==spec['kind'],'Wrong retirement report shape/version/kind')
     require(value['result']==expected['result'] and isinstance(value['reason'],str) and value['reason'],'Wrong retirement gate outcome')
-    profile='kubernetes-rbac-v1.34-policy-'+('change' if mode=='change' else 'sequence')+'-v2'
+    profile='kubernetes-rbac-v1.34-policy-'+('change' if mode=='change' else 'sequence')+'-v'+str(spec['schema_version'])
     require(value['assurance']==dict(profile=profile,status='within_profile'),'Wrong retirement assurance')
     audit_frozen(value['frozen_spec'],spec)
     require(encoded(value['inputs'])==encoded(change.input_identities(case)),'Exact endpoint identity changed')
@@ -525,8 +604,10 @@ def audit_production(execution,case,native,state_sources):
 def audit_production_boundary(execution,case):
     value=execution.get('data');spec=case['contract'];parse_failures={
         'repeated-target','invariants-missing','invariants-null','invariants-unknown','invariants-duplicate','invariants-non-string',
-        'v1-invariants','v1-delete','unknown-version','patch','delete-options','seventeen-targets','zero-steps','masters-actor','single-v1-delete'}
-    version=1 if case['id'] in parse_failures else 2
+        'v1-invariants','v1-delete','unknown-version','patch','delete-options','seventeen-targets','zero-steps','masters-actor','single-v1-delete',
+        'replacement-nonadjacent-pair','replacement-multiple-pairs','replacement-role-pair',
+        'replacement-missing-must-allow','replacement-v2-repeated-target','replacement-v1-repeated-target'}
+    version=1 if case['id'] in parse_failures else spec['schema_version']
     require(type(execution.get('returncode')) is int and execution['returncode']==4,'Unsupported retirement did not exit unknown')
     require(isinstance(value,dict) and type(value.get('schema_version')) is int and value['schema_version']==version and value.get('kind')==spec['kind'],
         'Wrong boundary identity/version')
@@ -539,7 +620,7 @@ def audit_production_boundary(execution,case):
         require(value.get('phase')=='preparation' and value.get('failing_step') is None or
             value.get('phase')=='preparation' and type(value.get('failing_step')) is int,'Boundary phase/failure malformed')
         require(value.get('states')==[] and value.get('steps')==[] and value.get('intermediate_preservation')==[],'Boundary reached an intermediate stage')
-        if version==2:require(value.get('state_invariants')==[],'Boundary generated invariant evidence')
+        if version>=2:require(value.get('state_invariants')==[],'Boundary generated invariant evidence')
         else:require('state_invariants' not in value,'Invalid legacy fallback gained schema2 fields')
 
 
@@ -557,7 +638,7 @@ def invariant_obligations(case):
 def audit_evidence(directory,report,case,executable):
     require(isinstance(report,dict),'Missing production report for evidence audit')
     manifest=read_json(directory/'manifest.json');mode=case['mode'];spec=case['contract']
-    require(type(manifest.get('schema_version')) is int and manifest['schema_version']==2 and
+    require(type(manifest.get('schema_version')) is int and manifest['schema_version']==spec['schema_version'] and
         manifest.get('kind')==spec['kind']+'-evidence','Wrong retirement evidence identity')
     require(encoded(manifest.get('inputs'))==encoded(report['inputs']),'Evidence endpoint identities differ')
     require(manifest.get('authorization_method')=='deterministic-native-rbac-policy-coverage','Evidence misstates authorization method')

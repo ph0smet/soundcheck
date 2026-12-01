@@ -2,10 +2,12 @@
 
 `rbac sequence` checks an explicitly ordered plan of Role, ClusterRole,
 RoleBinding or ClusterRoleBinding operations against a complete original
-inventory. Schema 1 supports creation/update; schema 2 also supports deletion
-and selected access requirements throughout the transition. It authorizes each operation using the state immediately
-before that operation, verifies the final access requirements, and preserves
-modeled decisions outside the approved scope after every step. Only
+inventory. Schema 1 supports creation/update; schema 2 adds deletion and
+selected access requirements throughout the transition; schema 3 supports one
+same-name binding deletion followed immediately by creation. It authorizes each
+operation using the state immediately before that operation, verifies the final
+access requirements, and preserves modeled decisions outside the approved scope
+after every step. Only
 `valid_sequence` passes the gate.
 
 The [runnable synthetic workflow](../bench/kubernetes-rbac/workflows/policy-sequences/README.md)
@@ -58,8 +60,10 @@ access contract. Existing access versions 1–10 retain their original request
 domains and canonical identities. The actor is an exact username in that
 contract's trusted identities, with fixed groups throughout the plan.
 
-There must be 1–16 steps, each naming a distinct target. Schema 1 accepts
+There must be 1–16 steps. Schemas 1–2 require distinct targets. Schema 1 accepts
 `create` or `update-existing`; schema 2 also accepts `delete-existing`.
+Schema 3 allows exactly one adjacent `delete-existing` then `create` pair for
+the same RoleBinding or ClusterRoleBinding; all other targets remain distinct.
 Cluster-scoped targets use `namespace: null`.
 The original inventory and final candidate determine every intermediate state:
 install the next create/update target's final object in the preceding inventory,
@@ -70,8 +74,9 @@ preserves step order. The candidate cannot supply arbitrary intermediate version
 Every state must meet the existing complete, strict snapshot boundary. Untargeted
 objects remain equal after map-key normalization; arrays, metadata and accepted
 fields are preserved. Each update changes typed rules or subjects. Unsupported
-boundaries include duplicate targets, no-ops, metadata-only updates, changing
-`roleRef`, aggregate targets, `system:masters` actors, missing role references,
+boundaries include repeated targets outside the schema-3 pair, no-ops,
+metadata-only updates, direct `roleRef` updates, aggregate targets,
+`system:masters` actors, missing role references,
 stale aggregates, patch/apply/bulk deletion, create-on-update, impersonation and multiple
 actors. The current per-operation coverage limits remain enforced; excessive
 input/work yields unknown rather than a truncated check.
@@ -101,8 +106,7 @@ The [runnable retirement workflow](../bench/kubernetes-rbac/workflows/policy-ret
 contains that complete contract. It retains ConfigMap access while replacing a
 Role and binding and removing Secret access. Replacing objects under new names
 keeps all targets distinct. Every derived inventory must resolve all references,
-so bindings must be removed before their referenced roles. Same-name
-remove/recreate is unsupported.
+so bindings must be removed before their referenced roles.
 
 An invariant is the exact named clause, with the same trusted identities,
 groups, request domain and meaning as its final requirement. It must hold in
@@ -133,10 +137,57 @@ Existing schema-1 reports and identities remain unchanged.
 dune exec soundcheck -- profile kubernetes-rbac-policy-sequence-v2 --format json
 ```
 
-The unversioned sequence profile command continues to describe schema 1. Both
+The unversioned sequence profile command continues to describe schema 1. All
 versions use the same `rbac sequence`, frozen MCP tool and trusted-base Action
 mode. Actor, order, invariant selection, nested requirements, scope and baseline
 remain outside candidate control.
+
+## Replace a binding under the same name
+
+Schema 3 models one adjacent binding `delete-existing` then `create` pair for
+the exact same kind, namespace and name. The old and final binding must have
+different `roleRef` values. Kubernetes v1.34 rejects direct `roleRef` updates;
+deletion and creation are separate requests. Schema 3 requires at least one
+named existing `must_allow` clause in `invariants`, checked at S0, the empty
+binding gap S1, and every later state. Other selected clauses follow the same
+rule; unselected clauses remain final-only inside the approved scope.
+
+```json
+{
+  "schema_version": 3,
+  "kind": "kubernetes-rbac-policy-sequence",
+  "actor": "deployer",
+  "steps": [
+    {"operation": "delete-existing", "target": {"kind": "RoleBinding", "namespace": "team-a", "name": "active"}},
+    {"operation": "create", "target": {"kind": "RoleBinding", "namespace": "team-a", "name": "active"}}
+  ],
+  "invariants": ["required-config"],
+  "requirements": "Replace with the complete reviewed access contract containing required-config"
+}
+```
+
+The `requirements` value above is a placeholder. The
+[runnable schema-3 contract](../bench/kubernetes-rbac/workflows/policy-retirement/same-name-contract.json)
+contains the full requirements and baseline. Deletion uses S0 authority and
+complete visible removal. Creation uses the S1 gap state for its initial
+`create` grant and bind or full policy coverage. An old binding that granted
+the actor creation authority cannot authorize its own replacement after it is
+deleted. The final candidate supplies the new binding; the caller cannot
+insert an intermediate object. A separate backup grant is needed when the
+required permission depends on the old binding. Role and ClusterRole
+same-name pairs, nonadjacent or multiple pairs, unchanged `roleRef`, unresolved
+references, and unsafe deletion options return `unknown`.
+
+The `-v3` profile, report and outer evidence bind the new boundary. Existing
+sequence schemas 1–2 and nested access versions 1–10 retain their identities.
+The [approved scope and native v1.34 evidence](plans/2026-12-rbac-same-name-replacement.md)
+describe the pinned reference checks. This is a conditional ordered-state
+analysis, not an atomic rollout, UID continuity, concurrency or live-cluster
+guarantee.
+
+```sh
+dune exec soundcheck -- profile kubernetes-rbac-policy-sequence-v3 --format json
+```
 
 Deletion uses ordinary default DELETE options and is conditional on **complete
 visible removal** before the next step. A successful request with pending
@@ -148,7 +199,7 @@ See the [approved schema-2 scope](plans/2026-11-rbac-retirement-migrations.md).
 ## What a passing sequence establishes
 
 Each create/update step requires the initial grant plus explicit bind/escalate
-or full native-policy coverage from its immediately preceding state. A schema-2
+or full native-policy coverage from its immediately preceding state. A schema-2/3
 delete step requires only its initial named `delete` grant; its target must
 exist before and be absent afterward. The
 [current single-operation semantics](rbac-policy-changes.md#read-the-authorization-evidence)
@@ -174,11 +225,11 @@ prerequisite is not a guarantee of denial by every API-server configuration.
 ## Results and evidence
 
 A schema-1 contract produces outer report schema 1 and profile
-`kubernetes-rbac-v1.34-policy-sequence-v1`; a schema-2 contract produces report
-schema 2 and the `-v2` profile. The gate first checks the entire
+`kubernetes-rbac-v1.34-policy-sequence-v1`; schema-2/3 contracts produce their
+matching outer report/evidence versions and `-v2`/`-v3` profiles. The gate first checks the entire
 structural plan and its derived inventories, then authorizes steps in frozen
 order. If those pass, it runs the unchanged final access/preservation comparison,
-then schema-2 selected invariants, then intermediate preservation in order. A
+then schema-2/3 selected invariants, then intermediate preservation in order. A
 failure reports its execution `phase` and one-based `failing_step` (state 0 for
 an original-state invariant failure); this phase order need not identify the
 earliest defect in chronological transition order.
@@ -188,12 +239,12 @@ earliest defect in chronological transition order.
 | `valid_sequence` | All required sequence obligations passed | 0 |
 | `authorization_failed` | A step lacks a modeled RBAC prerequisite | 3 |
 | `contract_failed` | Final access requirements do not prove | 3, or 5/6 for vacuous/inconsistent |
-| `invariant_failed` (schema 2) | A selected clause fails in the original or a resulting state | 3, 5 or 6 |
+| `invariant_failed` (schemas 2–3) | A selected clause fails in the original or a resulting state | 3, 5 or 6 |
 | `out_of_scope_regression` | A validated final or intermediate decision difference exists outside scope | 3 |
 | `unknown` | Unsupported plan, solver failure/timeout or invalid witness | 4 |
 
 Reports bind exact input hashes, the whole frozen contract, every derived state,
-per-step authorization, unchanged final comparison reports, schema-2 invariant
+per-step authorization, unchanged final comparison reports, schema-2/3 invariant
 checks and intermediate preservation outcomes. Skipped stages are explicit. Native authorization is a
 deterministic policy check; access/preservation obligations use the shared SMT
 backend and validated model witnesses.
