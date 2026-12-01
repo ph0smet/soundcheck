@@ -29,7 +29,7 @@ let request context : Ir.request =
     source = 0l;
     host = "";
     scheme = "http";
-    sni = "" }
+    sni = "" ; network_flow = None}
 
 let () =
   let rule = only_rule exact_config in

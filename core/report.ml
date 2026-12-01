@@ -15,6 +15,7 @@ type counterexample = {
   source_ip        : int32;
   headers          : (string * string) list;
   object_request   : Ir.object_request option;
+  network_flow     : Ir.network_flow option;
   identity_groups  : string list option;
   granting_rules   : string list;
   note             : string;
@@ -224,3 +225,47 @@ let to_json t =
     Printf.sprintf
       "{\"result\":\"unknown\",%s,\"counterexample\":null,\"reason\":%s}" head
       (jstring reason)
+
+(* NetworkPolicy has a new typed witness shape. The v10 serializer above remains
+   byte-for-byte stable for Kong and RBAC, including its always-present keys. *)
+let network_schema_version = 11
+
+let network_endpoint_json (endpoint : Ir.network_endpoint) =
+  Printf.sprintf "{\"namespace\":%s,\"pod\":%s}"
+    (jstring endpoint.namespace) (jstring endpoint.pod)
+
+let network_flow_json (flow : Ir.network_flow) =
+  let protocol = match flow.protocol with Ir.Tcp -> "TCP" | Ir.Udp -> "UDP" in
+  Printf.sprintf
+    "{\"source_pod\":%s,\"destination_pod\":%s,\"protocol\":%s,\"destination_port\":%d}"
+    (network_endpoint_json flow.source_pod)
+    (network_endpoint_json flow.destination_pod)
+    (jstring protocol) flow.destination_port
+
+let to_network_json t =
+  let head =
+    Printf.sprintf
+      "\"schema_version\":%d,\"property\":%s,\"assurance\":%s,\"frozen_spec\":%s,\"clause\":%s"
+      network_schema_version (jstring t.property_name) (assurance_json t.assurance)
+      (frozen_spec_json t.frozen_spec) (clause_json t.clause)
+  in
+  match t.result with
+  | Proved -> Printf.sprintf "{\"result\":\"proved\",%s,\"counterexample\":null}" head
+  | Vacuous -> Printf.sprintf "{\"result\":\"vacuous\",%s,\"counterexample\":null}" head
+  | Inconsistent reason ->
+    Printf.sprintf
+      "{\"result\":\"inconsistent\",%s,\"counterexample\":null,\"reason\":%s}"
+      head (jstring reason)
+  | Violated ce ->
+    (match ce.network_flow with
+     | Some flow ->
+       Printf.sprintf "{\"result\":\"violated\",%s,\"counterexample\":%s}"
+         head (network_flow_json flow)
+     | None ->
+       Printf.sprintf
+         "{\"result\":\"unknown\",%s,\"counterexample\":null,\"reason\":%s}"
+         head (jstring "validated network-flow witness missing from report"))
+  | Unknown reason ->
+    Printf.sprintf
+      "{\"result\":\"unknown\",%s,\"counterexample\":null,\"reason\":%s}"
+      head (jstring reason)

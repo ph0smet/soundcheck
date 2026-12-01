@@ -25,7 +25,7 @@ let witness : Report.counterexample =
     service = Some secret; shadowed_route = Some secret; shadowed_service = Some secret;
     host = secret; scheme = secret; sni = secret; source_ip = 0l;
     headers = [ secret, secret ]; object_request = None;
-    identity_groups = None; granting_rules = []; note = secret }
+    identity_groups = None; granting_rules = []; note = secret ; network_flow = None}
 let report ?(status = Report.Within_profile) ?(codes = []) result : Report.t =
   { result; property_name = "authenticated-access"; property_description = secret;
     assurance = Some { profile = Assurance.profile.id; status;

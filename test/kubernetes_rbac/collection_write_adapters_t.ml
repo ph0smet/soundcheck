@@ -78,7 +78,7 @@ let policy source=K.Lower.policy spec (ok (K.Snapshot.of_string source))
 let request_of_json principal action coordinates : Ir.request =
   {principal=Authenticated principal;action;resource="";context=[];source=0l;host="";scheme="";sni="";
    object_request=Some {namespace=string "namespace" coordinates;resource_kind=string "resource_kind" coordinates;
-     name=string "name" coordinates}}
+     name=string "name" coordinates}; network_flow = None}
 let witness_request value=request_of_json (string "principal" value) (string "action" value) (field "object_request" value)
 let assert_report expected report =
   check "unchanged report envelope" (field "schema_version" report=`Number "10");

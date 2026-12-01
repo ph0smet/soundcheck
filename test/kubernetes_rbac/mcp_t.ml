@@ -152,7 +152,7 @@ let assert_witness spec ~before ~after report =
       (field "identity_groups" witness = `A (List.map (fun s -> `String s) identity.groups));
     let request : Ir.request =
       {principal=Authenticated principal;action="get";resource="";context=[];source=0l;
-       host="";scheme="";sni="";object_request=Some object_request} in
+       host="";scheme="";sni="";object_request=Some object_request; network_flow = None} in
     let policy source = K.Lower.policy spec (ok (K.Snapshot.of_string source)) in
     let candidate = policy after in
     let clause = field "clause" report in

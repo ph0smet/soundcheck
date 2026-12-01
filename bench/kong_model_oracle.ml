@@ -127,7 +127,7 @@ let () =
       source = source_ip;
       host = String.lowercase_ascii Sys.argv.(6);
       scheme = String.lowercase_ascii Sys.argv.(3);
-      sni = String.lowercase_ascii Sys.argv.(7) }
+      sni = String.lowercase_ascii Sys.argv.(7) ; network_flow = None}
   in
   let policy = Lower.to_policy config in
   let routes =

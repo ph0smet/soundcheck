@@ -37,7 +37,7 @@ let counterexample spec policy ~note model : Report.counterexample =
    route=None;service=None;shadowed_route=None;shadowed_service=None;
    host="";scheme="";sni="";source_ip=0l;headers=[];note;
    object_request=model.object_request;identity_groups=Some identity.groups;
-   granting_rules=Lower.granting_rules policy request}
+   granting_rules=Lower.granting_rules policy request; network_flow = None}
 
 let request_description spec model =
   match model.Solve.object_request with

@@ -99,7 +99,7 @@ let model value : Solve.model =
    object_request=Some {namespace=string "namespace" object_;resource_kind=string "resource_kind" object_;name=string "name" object_};
    src_ip=(ok (Cidr.parse (string "source_ip" value))).base;host=string "host" value;
    scheme=string "scheme" value;sni=string "sni" value;
-   headers=List.map (fun item -> string "name" item,string "value" item) (array "headers" value)}
+   headers=List.map (fun item -> string "name" item,string "value" item) (array "headers" value); network_flow = None}
 let calls query observed = fingerprint query ^ " check\n" ^ (if observed then fingerprint query ^ " model\n" else "")
 let expected_calls queries statuses =
   List.map2 (fun query status -> match status with None -> "" | Some status -> calls query (status="sat")) queries statuses

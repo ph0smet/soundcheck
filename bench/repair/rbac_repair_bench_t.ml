@@ -55,12 +55,12 @@ let contains source value =
 let model : Solve.model =
   {path=secret;method_="get";is_anon=false;principal_name=Some secret;
    object_request=Some {namespace=secret;resource_kind="secrets";name=secret};
-   src_ip=0l;host=secret;scheme=secret;sni=secret;headers=[secret,secret]}
+   src_ip=0l;host=secret;scheme=secret;sni=secret;headers=[secret,secret]; network_flow = None}
 let witness : Report.counterexample =
   {principal=secret;action="get";path=secret;route=Some secret;service=Some secret;
    shadowed_route=Some secret;shadowed_service=Some secret;host=secret;scheme=secret;
    sni=secret;source_ip=0l;headers=[secret,secret];object_request=model.object_request;
-   identity_groups=Some [secret];granting_rules=[secret];note=secret}
+   identity_groups=Some [secret];granting_rules=[secret];note=secret; network_flow = None}
 let report ?(unsupported=false) ?(property=K.Contract_spec.kind) spec result : Report.t =
   let version = K.Contract_spec.version spec in
   {result;property_name=property;property_description=secret;

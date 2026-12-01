@@ -6,7 +6,7 @@ let check name okay = if not okay then failures := name :: !failures
 
 let request : Ir.request =
   { object_request = None; principal = Anonymous; action = "GET"; resource = "/admin/reports";
-    context = []; source = 0l; host = "api.example"; scheme = "http"; sni = "" }
+    context = []; source = 0l; host = "api.example"; scheme = "http"; sni = "" ; network_flow = None}
 
 let rule ?(rank = 1) ?(complete = true) ?(guard = Ir.True) id decision : Ir.rule =
   { id; match_ = Path_prefix "/admin"; match_complete = complete; guard;

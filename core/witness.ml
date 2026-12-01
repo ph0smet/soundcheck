@@ -11,7 +11,8 @@ let request_of_model (model : Solve.model) : Ir.request =
     host = model.host;
     scheme = model.scheme;
     sni = model.sni;
-    object_request = model.object_request }
+    object_request = model.object_request;
+    network_flow = model.network_flow }
 
 let validate ~obligation satisfies = function
   | Solve.Violated model ->

@@ -12,7 +12,7 @@ let contains text fragment =
 
 let model : Solve.model =
   { principal_name = None; object_request = None; method_ = ""; path = "/admin"; is_anon = true; src_ip = 0l;
-    host = "example.test"; scheme = "http"; sni = ""; headers = [] }
+    host = "example.test"; scheme = "http"; sni = ""; headers = [] ; network_flow = None}
 
 (* The same method-category scenario as the regression corpus: GET requires
    authentication while other modeled methods reach the open fallback. *)

@@ -4,7 +4,7 @@ let checks=ref 0
 let check label value=incr checks;if not value then failwith label
 let request ?(method_="get") path : Ir.request =
   {principal=Authenticated "alice";action=method_;resource=path;object_request=None;
-   context=[];source=0l;host="";scheme="";sni=""}
+   context=[];source=0l;host="";scheme="";sni=""; network_flow = None}
 let () =
   let cases=["/",true;"/version",true;"/healthz/",true;"/healthz/ping",true;
     "/metrics",true;"/metrics/component",true;"/api",true;"/api/",true;

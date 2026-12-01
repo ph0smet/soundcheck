@@ -111,7 +111,7 @@ let () =
           (fun (h, expected) ->
             let req : Ir.request =
               { object_request = None; principal = Ir.Anonymous; action = ""; resource = "";
-                context = []; source = 0l; host = h; scheme = "http"; sni = "" }
+                context = []; source = 0l; host = h; scheme = "http"; sni = "" ; network_flow = None}
             in
             let concrete = Ir.matches cond req in
             let symbolic = host_z3 cond h in

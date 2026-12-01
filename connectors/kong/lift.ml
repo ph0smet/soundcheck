@@ -125,7 +125,8 @@ let counterexample ?(reach_via = fun _ -> true) ?(missing = modeled_allowance)
       Printf.sprintf
         "Conservative model-level candidate, not a guaranteed target replay: \
          %s%s request %s %s%s%s may be ALLOWED via %s — %s%s"
-        origin principal meth m.path transport headers via missing identity_note }
+        origin principal meth m.path transport headers via missing identity_note;
+    network_flow = None }
 
 (* Human one-liner, kept as the [note] of the structured lift (no duplication). *)
 let lift (cfg : Ast.config) (m : Solve.model) : string =
@@ -187,7 +188,8 @@ let functionality_counterexample ?(show_source = false) ?(named_consumer = false
       Printf.sprintf
         "Conservative model-level candidate, not a guaranteed target replay: \
          %s request%s %s %s%s%s is NOT DEFINITELY ALLOWED — %s.%s"
-        principal origin meth m.path transport headers reason identity_note }
+        principal origin meth m.path transport headers reason identity_note;
+    network_flow = None }
 
 (* Shadowing names two modeled routes: a possible permissive winner and the
    more restrictive route written to handle the same request. Neither possible
@@ -225,4 +227,4 @@ let shadowing_counterexample (cfg : Ast.config) (pair : Shadowing.pair)
          %s %s may be served by route %S, which is more permissive and %s — the \
          modeled guard on %S does not establish protection for this request."
         meth m.path serving relation written;
-  }
+   network_flow = None;}

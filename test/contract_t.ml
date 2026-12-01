@@ -50,7 +50,7 @@ let () =
     (Solve.Violated
        { principal_name = None; object_request = None; path = ""; method_ = ""; is_anon = true; src_ip = 0l; host = "";
          scheme = ""; sni = "";
-         headers = [] });
+         headers = [] ; network_flow = None});
 
   let open_admin : Ir.policy =
     { request_domain = True; rules = [ route "open" ]; default = Deny }
@@ -72,7 +72,7 @@ let () =
     (Solve.Violated
        { principal_name = None; object_request = None; path = ""; method_ = ""; is_anon = true; src_ip = 0l; host = "";
          scheme = ""; sni = "";
-         headers = [] });
+         headers = [] ; network_flow = None});
   let anonymous_admin : Ir.request =
     { object_request = None; principal = Anonymous;
       action = "GET";
@@ -81,7 +81,7 @@ let () =
       source = 0l;
       host = "";
       scheme = "http";
-      sni = "" }
+      sni = "" ; network_flow = None}
   in
   if Ir.definitely_allows ambiguous anonymous_admin then
     failwith "ambiguous rejecting winner must prevent definite allowance";
@@ -108,7 +108,7 @@ let () =
     (Solve.Violated
        { principal_name = None; object_request = None; path = ""; method_ = ""; is_anon = true; src_ip = 0l; host = "";
          scheme = ""; sni = "";
-         headers = [] });
+         headers = [] ; network_flow = None});
   if Ir.definitely_allows incomplete anonymous_admin then
     failwith "incomplete route match must not establish definite allowance";
 
@@ -135,7 +135,7 @@ let () =
          (Solve.Violated
             { principal_name = None; object_request = None; path = ""; method_ = ""; is_anon = true; src_ip = 0l; host = "";
               scheme = ""; sni = "";
-              headers = [] })
+              headers = [] ; network_flow = None})
   | _ -> failwith "expected exactly one safety/functionality pair"
 
 let () =

@@ -23,7 +23,7 @@ let policy source = get (Parse.parse_string source) |> Lower.to_policy
 let request address : Ir.request =
   { object_request = None; principal = Authenticated "fixture"; action = "GET"; resource = "/admin";
     context = []; source = (get (Cidr.parse address)).base; host = "example.test";
-    scheme = "http"; sni = "" }
+    scheme = "http"; sni = "" ; network_flow = None}
 
 let inside = request "10.2.3.4"
 let outside = request "192.0.2.4"

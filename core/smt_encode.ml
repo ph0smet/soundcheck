@@ -13,6 +13,12 @@ let object_symbol = function
   | Ir.Object_kind -> "object_kind"
   | Ir.Object_name -> "object_name"
 
+let network_protocol = function Ir.Tcp -> "TCP" | Ir.Udp -> "UDP"
+
+let smt_int n =
+  if n < 0 then Printf.sprintf "(- %Ld)" (Int64.neg (Int64.of_int n))
+  else string_of_int n
+
 (* A condition becomes a boolean SMT-LIB2 expression over the symbolic request
    fields [path], [method], [is_anon]. *)
 let rec cond (c : Ir.condition) : string =
@@ -37,6 +43,21 @@ let rec cond (c : Ir.condition) : string =
   | Ir.Object_length_at_most (field, limit) ->
     Printf.sprintf "(and has_object_request (<= (str.len %s) %d))"
       (object_symbol field) limit
+  | Ir.Has_network_flow -> "has_network_flow"
+  | Ir.Flow_source_is endpoint ->
+    Printf.sprintf "(and has_network_flow (= flow_source_namespace %s) (= flow_source_pod %s))"
+      (smt_str endpoint.namespace) (smt_str endpoint.pod)
+  | Ir.Flow_destination_is endpoint ->
+    Printf.sprintf "(and has_network_flow (= flow_destination_namespace %s) (= flow_destination_pod %s))"
+      (smt_str endpoint.namespace) (smt_str endpoint.pod)
+  | Ir.Flow_protocol_is protocol ->
+    Printf.sprintf "(and has_network_flow (= flow_protocol %s))"
+      (smt_str (network_protocol protocol))
+  | Ir.Flow_destination_port_is port ->
+    Printf.sprintf "(and has_network_flow (= flow_destination_port %s))" (smt_int port)
+  | Ir.Flow_destination_port_between (low, high) ->
+    Printf.sprintf "(and has_network_flow (<= %s flow_destination_port) (<= flow_destination_port %s))"
+      (smt_int low) (smt_int high)
   | Ir.Source_in c -> Cidr.to_smt ~var:"src_ip" c
   | Ir.Host_matches re -> Printf.sprintf "(str.in_re host %s)" (Regex.to_smt re)
   | Ir.Scheme_is scheme -> Printf.sprintf "(= scheme %s)" (smt_str scheme)
@@ -118,6 +139,7 @@ type observations = {
   headers : (string * string) list;
   principal_name : bool;
   object_request : bool;
+  network_flow : bool;
 }
 
 let observations conditions =
@@ -131,6 +153,11 @@ let observations conditions =
     object_request = List.exists (needs (function
         | Ir.Has_object_request | Ir.Object_is _ | Ir.Object_equal _ | Ir.Object_matches _
         | Ir.Object_length_at_most _ -> true
+        | _ -> false)) conditions;
+    network_flow = List.exists (needs (function
+        | Ir.Has_network_flow | Ir.Flow_source_is _ | Ir.Flow_destination_is _
+        | Ir.Flow_protocol_is _ | Ir.Flow_destination_port_is _
+        | Ir.Flow_destination_port_between _ -> true
         | _ -> false)) conditions }
 
 let policy_conditions (policy : Ir.policy) =
@@ -166,6 +193,19 @@ let preamble b title observations =
        (declare-const object_name String)\n\
        (assert (=> (not has_object_request)\n\
          (and (= object_namespace \"\") (= object_kind \"\") (= object_name \"\"))))\n";
+  if observations.network_flow then
+    Buffer.add_string b
+      "(declare-const has_network_flow Bool)\n\
+       (declare-const flow_source_namespace String)\n\
+       (declare-const flow_source_pod String)\n\
+       (declare-const flow_destination_namespace String)\n\
+       (declare-const flow_destination_pod String)\n\
+       (declare-const flow_protocol String)\n\
+       (declare-const flow_destination_port Int)\n\
+       (assert (=> (not has_network_flow)\n\
+         (and (= flow_source_namespace \"\") (= flow_source_pod \"\")\n\
+              (= flow_destination_namespace \"\") (= flow_destination_pod \"\")\n\
+              (= flow_protocol \"\") (= flow_destination_port 0))))\n";
   List.iter
     (fun (name, value) ->
       Buffer.add_string b
@@ -181,6 +221,11 @@ let epilogue b observations =
     (if observations.principal_name then [ "principal_name" ] else [])
     @ (if observations.object_request then
          [ "has_object_request"; "object_namespace"; "object_kind"; "object_name" ]
+       else [])
+    @ (if observations.network_flow then
+         [ "has_network_flow"; "flow_source_namespace"; "flow_source_pod";
+           "flow_destination_namespace"; "flow_destination_pod";
+           "flow_protocol"; "flow_destination_port" ]
        else [])
     @ (observations.headers |> List.map (fun (name, value) -> header_symbol name value))
     |> String.concat " "

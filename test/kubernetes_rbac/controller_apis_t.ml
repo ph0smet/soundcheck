@@ -49,7 +49,7 @@ let policy s source = K.Lower.policy s (ok (K.Snapshot.of_string source))
 let kind group resource subresource = resource ^ (if subresource="" then "" else "/"^subresource) ^ "."^group
 let request ?(subject="controller") group resource subresource operation namespace name : Ir.request =
   {principal=Authenticated subject;action=operation;resource="";context=[];source=0l;
-   host="";scheme="";sni="";object_request=Some {namespace;resource_kind=kind group resource subresource;name}}
+   host="";scheme="";sni="";object_request=Some {namespace;resource_kind=kind group resource subresource;name}; network_flow = None}
 let evaluation group resource subresource operation namespace name =
   I.json (`A [`O ["id",`String "request";"username",`String "controller";
     "groups",strings ["controller-team"];"operation",`String operation;
@@ -178,7 +178,7 @@ let outcome = function Report.Proved -> "proved" | Violated _ -> "violated"
   | Unknown _ -> "unknown" | Vacuous -> "vacuous" | Inconsistent _ -> "inconsistent"
 let from_ce (ce : Report.counterexample) : Ir.request =
   {principal=Authenticated ce.principal;action=ce.action;resource=ce.path;context=[];
-   source=0l;host="";scheme="";sni="";object_request=ce.object_request}
+   source=0l;host="";scheme="";sni="";object_request=ce.object_request; network_flow = None}
 let verify label s source wanted =
   let result = K.Verify.run s source in
   check (label^": expected "^wanted^", got "^outcome result.result) (outcome result.result=wanted);

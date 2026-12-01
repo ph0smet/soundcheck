@@ -12,7 +12,7 @@ let contains text fragment =
 
 let request object_request : Ir.request =
   {principal=Authenticated "alice";action="read";resource="";context=[];
-   source=0l;host="";scheme="";sni="";object_request}
+   source=0l;host="";scheme="";sni="";object_request; network_flow = None}
 
 let equal = Ir.Object_equal (Object_namespace,Object_name)
 let different = Ir.And [Has_object_request;Not equal]

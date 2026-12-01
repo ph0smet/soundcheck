@@ -63,7 +63,7 @@ let snapshot items = I.json (`O ["apiVersion",`String "v1";"kind",`String "List"
 let policy s source = K.Lower.policy s (ok (K.Snapshot.of_string source))
 let request ?(subject="app") kind verb namespace name : Ir.request =
   {principal=Authenticated subject;action=verb;resource="";context=[];source=0l;host="";scheme="";sni="";
-   object_request=Some {namespace;resource_kind=kind;name}}
+   object_request=Some {namespace;resource_kind=kind;name}; network_flow = None}
 let request_json ?(groups=["operators"]) ?(subresource="") ?(resource_request=true)
     group resource verb namespace name =
   `O ["id",`String "request";"username",`String "app";"groups",strings groups;

@@ -79,7 +79,7 @@ let saved_model value : Solve.model =
      resource_kind=string "resource_kind" coordinates;name=string "name" coordinates};
    src_ip=(ok (Cidr.parse (string "source_ip" value))).base;
    host=string "host" value;scheme=string "scheme" value;sni=string "sni" value;
-   headers=List.map (fun header -> string "name" header,string "value" header) (array "headers" value)}
+   headers=List.map (fun header -> string "name" header,string "value" header) (array "headers" value); network_flow = None}
 
 let validate_sat policy (contract : Contract.t) (obligation : Contract_verify.obligation) model =
   let request = Witness.request_of_model model in

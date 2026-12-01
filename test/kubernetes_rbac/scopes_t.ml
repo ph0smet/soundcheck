@@ -26,7 +26,7 @@ let parse value = K.Contract_spec.of_string (I.json value)
 let spec value = ok (parse value)
 let request verb namespace name : Ir.request =
   {principal=Authenticated "app";action=verb;resource="";context=[];source=0l;host="";scheme="";sni="";
-   object_request=Some {namespace;resource_kind="configmaps";name}}
+   object_request=Some {namespace;resource_kind="configmaps";name}; network_flow = None}
 let matches ?(verb="get") ~ns ~names namespace name =
   let selected = scope ~verb ~ns ~names () in
   let s = spec (contract ~allow:selected ~changes:[selected] ()) in

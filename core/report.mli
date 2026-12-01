@@ -32,6 +32,9 @@ type counterexample = {
       (** Header memberships required by the symbolic counterexample. *)
   object_request   : Ir.object_request option;
       (** Exact typed resource coordinates; absent for HTTP requests. *)
+  network_flow     : Ir.network_flow option;
+      (** Validated direct Pod-IP flow for NetworkPolicy reports; absent for
+          existing Kong and RBAC reports. The v10 serializer ignores it. *)
   identity_groups  : string list option;
       (** Fixed connector identity context, when supplied; [None] means no group
           context is represented, not an assertion of an empty group set. *)
@@ -139,3 +142,10 @@ val to_json : t -> string
     [Unknown] and [Inconsistent] a ["reason"] field carries the explanation.
     Emitted with a hand-rolled encoder (no external JSON dependency) since the
     schema is small and flat. *)
+
+val network_schema_version : int
+val to_network_json : t -> string
+(** Version 11 network report with a typed [counterexample] containing only
+    source/destination Pods, TCP/UDP protocol and destination port. The flow is
+    carried by the validated report witness, not supplied during serialization.
+    Existing [to_json] output remains version 10 and byte-stable. *)

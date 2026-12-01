@@ -162,7 +162,7 @@ let path_condition (p : string) : Ir.condition =
 let path_matches (kong_path : string) (concrete : string) : bool =
   Ir.matches (path_condition kong_path)
     { object_request = None; Ir.principal = Ir.Anonymous; action = ""; resource = concrete;
-      context = []; source = 0l; host = ""; scheme = "http"; sni = "" }
+      context = []; source = 0l; host = ""; scheme = "http"; sni = "" ; network_flow = None}
 
 (* Kong compiles a host pattern to a regex at load time and matches it against the
    request Host. Transcribed from kong/router/traditional.lua:

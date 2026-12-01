@@ -48,7 +48,7 @@ let report : Report.t =
 let model : Solve.model =
   { principal_name = None; object_request = None; path = "/admin"; method_ = "GET"; is_anon = true; src_ip = 0x0a000001l;
     host = "admin.example"; scheme = "https"; sni = "admin.example";
-    headers = [ ("x-z", "last"); ("x-a", "first") ] }
+    headers = [ ("x-z", "last"); ("x-a", "first") ] ; network_flow = None}
 
 let entry id phase clauses smtlib execution : Contract_verify.trace_entry =
   { obligation = { id; phase; clauses; smtlib }; execution }

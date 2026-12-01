@@ -138,7 +138,7 @@ let config ?(routes = "  - name: admin\n    paths: [/admin]\n") ?(plugins = "")
 let parse text = match Parse.parse_string text with Ok value -> value | Error e -> failwith e
 let model : Solve.model =
   { principal_name = None; object_request = None; path = "/admin"; method_ = "GET"; is_anon = true; src_ip = 0x0a000001l;
-   host = "example.com"; scheme = "http"; sni = ""; headers = []}
+   host = "example.com"; scheme = "http"; sni = ""; headers = []; network_flow = None}
 
 let verify_unknown label only config property =
   let result = with_fake ~only (fun () -> Verify.run ~property config) in
@@ -151,7 +151,7 @@ let semantic_validation () =
   check "model conversion keeps every request dimension"
     (request = Ir.{ object_request = None; principal = Anonymous; action = "GET"; resource = "/admin";
        context = []; source = 0x0a000001l; host = "example.com";
-       scheme = "http"; sni = ""});
+       scheme = "http"; sni = ""; network_flow = None});
   let checked label predicate expected candidate =
     let result = Witness.validate ~obligation:label predicate (Solve.Violated candidate) in
     check label (match result with

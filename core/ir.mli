@@ -32,6 +32,21 @@ type object_request = {
 
 type object_field = Object_namespace | Object_kind | Object_name
 
+type network_endpoint = { namespace : string; pod : string }
+(** A Pod in the frozen static topology. Names identify a Pod only relative to
+    its namespace; labels are connector-owned snapshot data. *)
+
+type network_protocol = Tcp | Udp
+type network_flow = {
+  source_pod : network_endpoint;
+  destination_pod : network_endpoint;
+  protocol : network_protocol;
+  destination_port : int;
+}
+(** A new direct Pod-IP connection, with the destination port as a typed
+    symbolic request dimension. The NetworkPolicy connector constrains the
+    endpoint inventory, protocol and valid port range in its domain. *)
+
 type request = {
   principal : principal;
   action    : action;
@@ -51,6 +66,9 @@ type request = {
       (** TLS Server Name Indication, or the empty string when absent. *)
   object_request : object_request option;
       (** [None] for requests without named-object coordinates. *)
+  network_flow : network_flow option;
+      (** [None] for non-network requests. No Pod identity is encoded as an HTTP
+          principal, path, Host, or RBAC object. *)
 }
 
 (** The effect of a policy decision. ([effect] itself is a reserved keyword in
@@ -86,6 +104,14 @@ type condition =
       (** Object predicates require present coordinates. Matching is full-string
           and byte-oriented, as for {!Path_regex}; length is measured in bytes.
           A negative maximum cannot match. *)
+  | Has_network_flow
+  | Flow_source_is of network_endpoint
+  | Flow_destination_is of network_endpoint
+  | Flow_protocol_is of network_protocol
+  | Flow_destination_port_is of int
+  | Flow_destination_port_between of int * int
+      (** Network flow predicates require present typed flow coordinates. Port
+          bounds are inclusive; the connector's domain uses [1, 65535]. *)
   | Source_in   of Cidr.t     (** [source] falls inside the address block *)
   | Host_matches of Regex.t
       (** [host] belongs to the language, in full. The connector owns the

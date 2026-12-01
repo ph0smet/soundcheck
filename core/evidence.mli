@@ -98,3 +98,13 @@ val write : directory:string -> t -> (unit, string) result
     existing file, directory, or symlink at [directory] is never overwritten.
     The parent directory must exist. A failed write can leave an incomplete
     new directory without a manifest; errors are returned to the caller. *)
+
+val network_schema_version : int
+val create_network :
+  config:string -> profile:profile -> provenance:provenance ->
+  report:Report.t -> trace:Contract_verify.trace_entry list option ->
+  (t, string) result
+(** Network verification bundle schema 4. Retains the v11 typed flow report
+    and every validated SAT model's flow. A violated report must match the
+    decisive clause SAT flow and clause identity. Existing schema-2 bundles
+    remain byte-stable. *)

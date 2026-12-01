@@ -33,7 +33,7 @@ let coordinates : Ir.object_request =
 let request : Ir.request =
   { principal = Authenticated "system:serviceaccount:frontend:frontend-sa";
     action = "get"; resource = ""; context = []; source = 0l; host = "";
-    scheme = ""; sni = ""; object_request = Some coordinates }
+    scheme = ""; sni = ""; object_request = Some coordinates ; network_flow = None}
 
 let principal = "system:serviceaccount:frontend:frontend-sa"
 let exact_scope =

@@ -25,11 +25,11 @@ let base_report : Report.t =
 let final_report = {base_report with property_name="example-repair";property_description="preserve decisions"}
 let model : Solve.model =
   {path="";method_="get";is_anon=false;src_ip=0l;host="";scheme="";sni="";headers=[];
-   principal_name=Some "alice";object_request=Some {namespace="team";resource_kind="configmaps";name="settings"}}
+   principal_name=Some "alice";object_request=Some {namespace="team";resource_kind="configmaps";name="settings"}; network_flow = None}
 let counterexample : Report.counterexample =
   {principal="alice";action="get";path="";route=None;service=None;shadowed_route=None;shadowed_service=None;
    host="";scheme="";sni="";source_ip=0l;headers=[];object_request=model.object_request;
-   identity_groups=Some ["team"];granting_rules=[];note="validated modeled difference"}
+   identity_groups=Some ["team"];granting_rules=[];note="validated modeled difference"; network_flow = None}
 
 let entry id phase clauses execution : Contract_verify.trace_entry =
   {obligation={id;phase;clauses;smtlib="; " ^ id ^ "\n(check-sat)\n"};execution}
