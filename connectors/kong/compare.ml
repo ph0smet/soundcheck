@@ -429,14 +429,14 @@ let observe config targets value (policy : Ir.policy) model =
            value
        | _ -> None) }
 
-let run_comparison ?(z3 = "z3") ?emit_smt ?(acl = false) ?(when_ = Ir.True)
+let run_comparison ?(z3 = "z3") ?emit_smt ?target ?(acl = false) ?(when_ = Ir.True)
     ?(mode = Security_decision) before_source after_source =
   match parse "before" before_source, parse "after" after_source with
   | Error error, _ | _, Error error -> Error error
   | Ok before_config, Ok after_config ->
-    let profile = (Assurance.selected_profile ~acl).id in
-    let before_assessment = Assurance.assess ~acl before_config in
-    let after_assessment = Assurance.assess ~acl after_config in
+    let profile = (Assurance.selected_profile_for_target ?target ~acl ()).id in
+    let before_assessment = Assurance.assess ?target ~acl before_config in
+    let after_assessment = Assurance.assess ?target ~acl after_config in
     let acl_boundary label config =
       if not acl || not
           (List.exists
@@ -488,8 +488,8 @@ let run_comparison ?(z3 = "z3") ?emit_smt ?(acl = false) ?(when_ = Ir.True)
       match identities with
       | Error reason -> Ok { result = Unknown reason; profile; mode }
       | Ok ((before_locations, before_targets), (after_locations, after_targets)) ->
-      let before_policy = Lower.to_policy before_config in
-      let after_policy = Lower.to_policy after_config in
+      let before_policy = Lower.to_policy ?target before_config in
+      let after_policy = Lower.to_policy ?target after_config in
       let before_label = observed_label mode before_locations before_targets in
       let after_label = observed_label mode after_locations after_targets in
       let values =
@@ -680,7 +680,8 @@ let run_repair ?z3 ?emit_smt ?(mode = Security_decision) ~contract before_source
   match parse "before" before_source, parse "after" after_source with
   | Error error, _ | _, Error error -> Error error
   | Ok _, Ok _ ->
-  match Verify.run ?z3 ~property:(Contract_spec.to_property contract) after_source with
+  match Verify.run ?z3 ?target:contract.Contract_spec.target
+          ~property:(Contract_spec.to_property contract) after_source with
   | Error error -> Error error
   | Ok raw_contract_report ->
     let contract_report = Contract_spec.bind_report contract raw_contract_report in
@@ -688,12 +689,17 @@ let run_repair ?z3 ?emit_smt ?(mode = Security_decision) ~contract before_source
       | Contract_spec.Consumer_acl_access _ -> true
       | _ -> false
     in
-    let profile = (Assurance.selected_profile ~acl).id in
+    let profile =
+      (Assurance.selected_profile_for_target
+         ?target:contract.Contract_spec.target ~acl ()).id
+    in
     (match contract_report.result with
      | Report.Proved ->
        let outside = Ir.Not (Contract_spec.scope_condition contract) in
        (match
-          run_comparison ?z3 ?emit_smt ~acl ~when_:outside ~mode before_source after_source
+          run_comparison ?z3 ?emit_smt
+            ?target:contract.Contract_spec.target ~acl ~when_:outside
+            ~mode before_source after_source
         with
         | Error error -> Error error
         | Ok comparison ->

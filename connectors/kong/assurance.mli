@@ -34,11 +34,16 @@ type assessment = {
 val profile : profile
 val acl_profile : profile
 val selected_profile : acl:bool -> profile
-val assess : ?acl:bool -> Ast.config -> assessment
+(** Historical shared 3.9.3 profile selection for typed callers. *)
+
+val selected_profile_for_target : ?target:Target.t -> acl:bool -> unit -> profile
+(** Exact schema-3 target profile, or the shared profile when omitted. *)
+
+val assess : ?target:Target.t -> ?acl:bool -> Ast.config -> assessment
 val string_of_status : status -> string
 
-val profile_json : ?acl:bool -> unit -> string
+val profile_json : ?target:Target.t -> ?acl:bool -> unit -> string
 (** Stable machine-readable description of [profile]. *)
 
-val profile_human : ?acl:bool -> unit -> string
+val profile_human : ?target:Target.t -> ?acl:bool -> unit -> string
 (** Human-readable description of [profile]. *)

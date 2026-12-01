@@ -118,6 +118,8 @@ type condition =
           translation and its completeness guarantee. *)
   | Scheme_is of string
   | Sni_is of string
+  | Sni_prefix of string
+  | Sni_suffix of string
   | Header_has of string * string
       (** The request contains this lowercase header-name/value pair. Repeated
           request headers are represented by repeated [context] bindings. *)

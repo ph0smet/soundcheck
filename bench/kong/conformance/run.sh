@@ -3,7 +3,19 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../../.." && pwd)"
-KONG_IMAGE="kong:3.9.3@sha256:ca71c5591eabaf18de96d26b7eed5e2fdb590dac141e467a779c38017e5bdf81"
+KONG_TARGET_VERSION="${SOUNDCHECK_KONG_TARGET_VERSION:-3.9.3}"
+case "$KONG_TARGET_VERSION" in
+  3.9.3)
+    KONG_IMAGE="kong:3.9.3@sha256:ca71c5591eabaf18de96d26b7eed5e2fdb590dac141e467a779c38017e5bdf81"
+    ;;
+  3.9.5)
+    KONG_IMAGE="kong:3.9.5@sha256:e9b87ddd0e6087792586e2cbba5ce91eadcbdd3d3673249aa4606f7207408c0d"
+    ;;
+  *)
+    echo "Unsupported Kong conformance target version: $KONG_TARGET_VERSION" >&2
+    exit 2
+    ;;
+esac
 CONTAINER_ID=""
 MATRIX="${1:-all}"
 EXACT_COUNT=0
@@ -201,7 +213,18 @@ run_flavor() {
     fi
 
     local response actual_status actual_route actual_service actual_upstream actual_decision expected model actual
-    if ! response="$(curl "${curl_args[@]}" "$request_url")"; then
+    # curl canonicalizes URL hostnames before TLS. These authored cases
+    # need the exact SNI bytes, including case and a final dot, so the raw TLS
+    # transport sends them without URL normalization.
+    if [[ "$matrix" == sni && "$scheme" == https &&
+          ( "$name" == wild-sni-*-uppercase || "$name" == wild-sni-*-final-dot ||
+            "$name" == sni-edge-uppercase || "$name" == sni-edge-final-dot ) ]]; then
+      if ! response="$(python3 "$SCRIPT_DIR/raw_sni_request.py" \
+                         "$tls_port" "$method" "$path" "$host_value" "$sni")"; then
+        echo "Raw SNI request failed [$flavor/$matrix/$name]" >&2
+        return 1
+      fi
+    elif ! response="$(curl "${curl_args[@]}" "$request_url")"; then
       echo "Request failed [$flavor/$matrix/$name] $scheme $method $path" >&2
       return 1
     fi
@@ -226,7 +249,9 @@ run_flavor() {
     fi
     expected="${expected_decision}"$'\t'"${expected_route}"$'\t'"${expected_service}"
     actual="${actual_decision}"$'\t'"${actual_route}"$'\t'"${actual_service}"
-    if ! model="$("$ORACLE" "${oracle_args[@]}")"; then
+    if ! model="$(SOUNDCHECK_KONG_ORACLE_TARGET_VERSION="$KONG_TARGET_VERSION" \
+                    SOUNDCHECK_KONG_ORACLE_ROUTER_FLAVOR="$flavor" \
+                    "$ORACLE" "${oracle_args[@]}")"; then
       echo "Model oracle failed [$flavor/$matrix/$name]" >&2
       return 1
     fi

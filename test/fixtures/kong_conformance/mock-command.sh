@@ -12,6 +12,9 @@ case "${0##*/}" in
     ;;
   kong_model_oracle.exe)
     printf 'oracle %s\n' "$*" >> "$SOUNDCHECK_HARNESS_TEST_LOG"
+    [[ "${SOUNDCHECK_KONG_ORACLE_TARGET_VERSION:-}" == "${SOUNDCHECK_KONG_TARGET_VERSION:-3.9.3}" ]] || exit 98
+    [[ "${SOUNDCHECK_KONG_ORACLE_ROUTER_FLAVOR:-}" == traditional ||
+       "${SOUNDCHECK_KONG_ORACLE_ROUTER_FLAVOR:-}" == traditional_compatible ]] || exit 98
     soundcheck_expected_source=0.0.0.0
     if [[ "$1" == */ip.yaml || "$1" == */termination.yaml ]]; then
       soundcheck_expected_source=10.1.2.3
@@ -30,8 +33,19 @@ case "${0##*/}" in
       /fixture-query)
         [[ "$#" -eq 8 && "$2" == anonymous && "$8" == 10.1.2.3 ]] || exit 99
         ;;
-      /fixture-sni-exact|/fixture-sni-wild)
+      /fixture-sni-exact|/fixture-sni-wild|/fixture-sni-prefix)
         [[ "$2" == anonymous && "$3" == https ]] || exit 99
+        if [[ "$5" == /fixture-sni-wild || "$5" == /fixture-sni-prefix ]]; then
+          [[ "$SOUNDCHECK_KONG_ORACLE_ROUTER_FLAVOR" == traditional_compatible ]] || exit 98
+        fi
+        ;;
+      /fixture-sni-http)
+        [[ "$2" == anonymous && "$3" == http && "$7" == "" &&
+           "$SOUNDCHECK_KONG_ORACLE_ROUTER_FLAVOR" == traditional_compatible ]] || exit 99
+        ;;
+      /fixture-sni-case)
+        [[ "$2" == anonymous && "$3" == https && "$7" == API.EXAMPLE.COM &&
+           "$SOUNDCHECK_KONG_ORACLE_ROUTER_FLAVOR" == traditional_compatible ]] || exit 99
         ;;
       /fixture//a/%2e%2e//%61dmin)
         [[ "$2" == anonymous && "$3" == http ]] || exit 99
@@ -70,11 +84,21 @@ case "${0##*/}" in
         printf 'supported\tallow\tdeny\nfixture-route\tfixture-service\n' ;;
       /fixture-query)
         printf 'supported\tallow\tdeny\nfixture-route\tfixture-service\n' ;;
-      /fixture-sni-wild) printf 'unsupported\tunknown\n' ;;
       /fixture-anonymous)
         printf 'supported\tdeny\tdeny\nfixture-route\tfixture-service\n' ;;
+      /fixture-sni-http)
+        printf 'supported\tdeny\tdeny\nfixture-route\tfixture-service\n' ;;
+      /fixture-sni-case)
+        printf 'supported\tdeny\tdeny\n-\t-\n' ;;
       *) printf 'supported\tallow\tallow\nfixture-route\tfixture-service\n' ;;
     esac
+    ;;
+  python3)
+    printf 'python3 %s\n' "$*" >> "$SOUNDCHECK_HARNESS_TEST_LOG"
+    [[ "$1" == */raw_sni_request.py && "$3" == GET &&
+       "$4" == /fixture-sni-case && "$5" == unrelated.example &&
+       "$6" == API.EXAMPLE.COM ]] || exit 99
+    printf 'HTTP/1.1 404 Not Found\r\n\r\n'
     ;;
   docker)
     printf 'docker %s\n' "$*" >> "$SOUNDCHECK_HARNESS_TEST_LOG"
@@ -167,10 +191,14 @@ case "${0##*/}" in
       mismatch)
         printf 'HTTP/1.1 404 Not Found\r\n\r\n'
         ;;
-      sni-exact-miss|sni-wildcard-miss)
+      sni-exact-miss|sni-wildcard-miss|sni-prefix-miss|sni-http-bypass-miss)
         if [[ ( "$SOUNDCHECK_HARNESS_TEST_CASE" == sni-exact-miss && "$*" == */fixture-sni-exact ) ||
-              ( "$SOUNDCHECK_HARNESS_TEST_CASE" == sni-wildcard-miss && "$*" == */fixture-sni-wild ) ]]; then
+              ( "$SOUNDCHECK_HARNESS_TEST_CASE" == sni-wildcard-miss && "$*" == */fixture-sni-wild ) ||
+              ( "$SOUNDCHECK_HARNESS_TEST_CASE" == sni-prefix-miss && "$*" == */fixture-sni-prefix ) ||
+              ( "$SOUNDCHECK_HARNESS_TEST_CASE" == sni-http-bypass-miss && "$*" == */fixture-sni-http ) ]]; then
           printf 'HTTP/1.1 404 Not Found\r\n\r\n'
+        elif [[ "$*" == */fixture-sni-http ]]; then
+          printf 'HTTP/1.1 426 Upgrade Required\r\nKong-Route-Name: fixture-route\r\nKong-Service-Name: fixture-service\r\n\r\n'
         else
           printf 'HTTP/1.1 200 OK\r\nKong-Route-Name: fixture-route\r\nKong-Service-Name: fixture-service\r\nX-Kong-Upstream-Latency: 1\r\n\r\n'
         fi
@@ -182,7 +210,9 @@ case "${0##*/}" in
         printf 'HTTP/1.1 503 Service Unavailable\r\nKong-Route-Name: fixture-route\r\nKong-Service-Name: fixture-service\r\nX-Kong-Upstream-Latency: 1\r\n\r\n'
         ;;
       *)
-        if [[ "$*" == */fixture-anonymous || "$*" == */fixture-conservative-deny ]]; then
+        if [[ "$*" == */fixture-sni-http ]]; then
+          printf 'HTTP/1.1 426 Upgrade Required\r\nKong-Route-Name: fixture-route\r\nKong-Service-Name: fixture-service\r\n\r\n'
+        elif [[ "$*" == */fixture-anonymous || "$*" == */fixture-conservative-deny ]]; then
           printf 'HTTP/1.1 401 Unauthorized\r\nKong-Route-Name: fixture-route\r\nKong-Service-Name: fixture-service\r\n\r\n'
         else
           if [[ "$*" == */fixture-authenticated ]]; then

@@ -310,7 +310,8 @@ let tool_call_frozen contract json =
        (match string_field "config" args with
         | None -> tool_error "missing required argument: config"
         | Some config ->
-          (match Verify.run ~property:(Contract_spec.to_property contract) config with
+          (match Verify.run ?target:contract.Contract_spec.target
+                   ~property:(Contract_spec.to_property contract) config with
            | Error error -> tool_error ("config parse error: " ^ error)
            | Ok report ->
              Contract_spec.bind_report contract report

@@ -14,6 +14,7 @@ sources:
   router-utils: https://github.com/Kong/kong/blob/a643428bc4d5397152164a63bcc0f8bc65fce69d/kong/router/utils.lua
   router-atc: https://github.com/Kong/kong/blob/a643428bc4d5397152164a63bcc0f8bc65fce69d/kong/router/atc.lua
   route-typedefs: https://github.com/Kong/kong/blob/a643428bc4d5397152164a63bcc0f8bc65fce69d/kong/db/schema/typedefs.lua
+  hostname-normalizer: https://github.com/Kong/kong/blob/a643428bc4d5397152164a63bcc0f8bc65fce69d/kong/tools/ip.lua
   legacy-paths: https://github.com/Kong/kong/blob/a643428bc4d5397152164a63bcc0f8bc65fce69d/kong/db/migrations/migrate_path_280_300.lua
   request-fields: https://github.com/Kong/kong/blob/a643428bc4d5397152164a63bcc0f8bc65fce69d/kong/router/fields.lua
   request-phases: https://github.com/Kong/kong/blob/a643428bc4d5397152164a63bcc0f8bc65fce69d/kong/runloop/handler.lua
@@ -482,17 +483,21 @@ features:
     lowering: [connectors/kong/fragment.ml, connectors/kong/assurance.ml]
     approximation: reject
     regressions: [test/sni_routing_t.ml, test/kong_assurance_t.ml]
-    evidence: boundary-samples
-    probes:
-      - {matrix: sni, name: wild-sni-suffix-subdomain, class: unsupported, flavors: [traditional_compatible]}
-      - {matrix: sni, name: wild-sni-suffix-deep, class: unsupported, flavors: [traditional_compatible]}
-      - {matrix: sni, name: wild-sni-suffix-apex, class: unsupported, flavors: [traditional_compatible]}
-      - {matrix: sni, name: wild-sni-suffix-lookalike, class: unsupported, flavors: [traditional_compatible]}
-      - {matrix: sni, name: wild-sni-prefix-subdomain, class: unsupported, flavors: [traditional_compatible]}
-      - {matrix: sni, name: wild-sni-prefix-negative, class: unsupported, flavors: [traditional_compatible]}
-      - {matrix: sni, name: wild-sni-http-bypass, class: unsupported, flavors: [traditional_compatible]}
+    evidence: source-only
+    probes: []
     controls: [sni-routing-boundary]
-    gaps: ['Traditional config-parse rejection is checked separately by the pinned harness, not counted as a decision probe. Compatible-only wildcard samples establish finite target behavior but no shared-profile model agreement or future profile guarantee.']
+    gaps: ['Traditional config-parse rejection is checked separately by the pinned harness. Compatible-only wildcard rows now exercise the distinct schema-3 target profile and cannot count as shared-v11 Unknown probes. The legacy fail-closed behavior has local regressions.']
+  - code: invalid-sni-schema
+    class: unsupported
+    rule: The shared profile rejects malformed exact route SNIs that the pinned traditional route schema cannot load.
+    sources: [routes, route-typedefs, hostname-normalizer]
+    lowering: [connectors/kong/fragment.ml, connectors/kong/assurance.ml]
+    approximation: reject
+    regressions: [test/kong_target_t.ml]
+    evidence: source-only
+    probes: []
+    controls: []
+    gaps: ['Pinned parser checks for port-bearing, IP-shaped and empty-label values are recorded in the target-profile plan, not in the differential request matrix. This is a target-load boundary, not a full route-schema proof.']
   - code: route-stream-match
     class: conservative
     rule: Source/destination criteria outside the HTTP request abstraction leave route matching incomplete and ordering incomparable.

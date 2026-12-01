@@ -1,0 +1,8 @@
+schema_version: 3
+kind: authenticated-access
+scope:
+  path_prefix: /admin
+target:
+  edition: oss
+  version: '3.9.5'
+  router_flavor: traditional_compatible

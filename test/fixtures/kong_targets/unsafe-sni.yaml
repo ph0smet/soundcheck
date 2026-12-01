@@ -1,0 +1,9 @@
+_format_version: "3.0"
+services:
+  - name: sni-upstream
+    url: http://127.0.0.1:8001/status
+    routes:
+      - name: sni-suffix
+        protocols: [https]
+        paths: [/sni-edge-suffix]
+        snis: ['*.example.com']

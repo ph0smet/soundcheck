@@ -575,4 +575,50 @@ run_gate real-rbac-repair-rejects-unsupported-baseline 4 'baseline:' "${soundche
   SOUNDCHECK_CONFIG_INPUT=unsupported-rbac.json
 run_gate real-rbac-repair-rejects-malformed-baseline 4 'baseline:' "${soundcheck_repair_env[@]}" \
   SOUNDCHECK_CONFIG_INPUT=malformed-rbac.json
+
+# A schema-3 Kong target and HTTPS SNI scope are also fixed by the exact PR
+# base blob. A candidate contract that changes only the router flavor cannot
+# replace the approved compatible target at this trusted gate.
+cat > "$soundcheck_test_dir/approved-target.yaml" <<'YAML'
+schema_version: 3
+kind: authenticated-access
+scope:
+  path_prefix: /sni-edge
+  scheme: https
+  sni: a.example.com
+target:
+  edition: oss
+  version: '3.9.3'
+  router_flavor: traditional_compatible
+YAML
+cp "$soundcheck_test_dir/approved-target.yaml" "$soundcheck_workspace/contracts/security.yaml"
+cat > "$soundcheck_workspace/config.yaml" <<'YAML'
+_format_version: "3.0"
+services:
+  - name: sni-api
+    url: http://127.0.0.1:8001/status
+    routes:
+      - name: sni-edge
+        protocols: [https]
+        paths: [/sni-edge]
+        snis: ['*.example.com']
+        plugins: [{name: key-auth}]
+YAML
+git_fixture add contracts/security.yaml config.yaml
+git_fixture commit --quiet -m 'Local approved target'
+soundcheck_base="$(git_fixture rev-parse HEAD)"
+sed 's/traditional_compatible/traditional/' "$soundcheck_test_dir/approved-target.yaml" \
+  > "$soundcheck_workspace/contracts/security.yaml"
+git_fixture add contracts/security.yaml
+git_fixture commit --quiet -m 'Local candidate changes target'
+soundcheck_candidate="$(git_fixture rev-parse HEAD)"
+"$soundcheck_action/_build/default/cli/main.exe" verify "$soundcheck_workspace/config.yaml" \
+  --contract "$soundcheck_workspace/contracts/security.yaml" --format json \
+  > "$soundcheck_test_dir/candidate-target-direct.json" || true
+expect_contains "$soundcheck_test_dir/candidate-target-direct.json" '"result":"unknown"'
+write_pr_event
+run_gate schema3-base-target-pinned 0 'authenticated-access proved' \
+  "SOUNDCHECK_EXPECTED_CONTRACT=$soundcheck_test_dir/approved-target.yaml"
+expect_contains "$soundcheck_test_dir/schema3-base-target-pinned.output" \
+  'kong-oss-3.9.3-traditional_compatible-http-v13'
 printf 'All %s approved-contract gate checks passed (local Git, no network).\n' "$soundcheck_count"

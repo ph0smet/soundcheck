@@ -1,14 +1,15 @@
 # Real-Kong differential conformance
 
 This harness sends independently authored requests through pinned Kong OSS
-3.9.3 and checks fixed decision, selected-route, selected-service, and optional
+3.9.3 or 3.9.5 and checks fixed decision, selected-route, selected-service, and optional
 HTTP-status expectations. It runs both supported router flavors:
 `traditional` and `traditional_compatible`. Soundcheck's concrete IR evaluator
 supplies possible identities and may/must allowance bounds, not target truth.
 
-The default matrix contains **406 decision observations: 269 exact, 60
-conservative, and 77 unsupported-boundary checks**, plus one traditional
-wildcard-SNI config-validation rejection. These classes are deliberately separate:
+Each pinned version's matrix contains **423 decision observations: 292 exact,
+61 conservative, and 70 unsupported-boundary checks**, plus one traditional
+wildcard-SNI config-validation rejection. Both full version matrices passed on
+2026-12-01. These classes are deliberately separate:
 
 - **Exact:** one modeled identity; may and must both equal the target decision.
 - **Conservative:** the actual identity belongs to the modeled candidates and
@@ -31,7 +32,7 @@ or every feature in the assurance profile.
 | reducer | Request-global traditional route reduction | 0 | 4 | 0 |
 | category | Cross-flavor category precedence | 2 | 4 | 0 |
 | hosts | Effective ports and empty wildcard matches | 0 | 6 | 0 |
-| sni | Traditional exact SNI and compatible-only wildcard boundary | 3 | 0 | 7 |
+| sni | Traditional exact SNI and compatible-only bounded wildcard routing | 26 | 1 | 0 |
 | acl (four fixtures) | Named Consumer/ACL decisions, membership inversion, ACL removal, plugin precedence | 32 | 0 | 0 |
 | boundaries | Unicode, final LF, top-level alternation | 0 | 0 | 16 |
 | ip | IPv4 restrictions, boundaries, effective plugin scopes | 48 | 0 | 0 |
@@ -50,6 +51,12 @@ Docker is intentionally not part of `dune test`. Run the harness locally with:
 ```sh
 bash scripts/check.sh conformance
 ```
+
+To run the same authored matrix against the separately pinned Kong OSS 3.9.5
+image, set `SOUNDCHECK_KONG_TARGET_VERSION=3.9.5` for that invocation. The
+default remains 3.9.3. Any other value fails before starting Docker. A 3.9.5
+matrix pass is target evidence; frozen verification selects its version and
+router flavor through a strict schema-3 target and distinct assurance profile.
 
 For focused edit loops, `bash bench/kong/conformance/run.sh` accepts `routing`,
 `auth`, `supported` (paths, mixed, reducer, category, hosts, sni, acl baseline),
@@ -106,9 +113,10 @@ The additional HTTP cases use the existing `auth` and `mixed` matrices:
 These expectations come from the pinned routing, plugin iterator and request
 handler sources below. The KONG-1 wildcard-SNI investigation corrected the
 shared v11 profile to fail closed: traditional rejects wildcard route SNIs at
-config load, while compatible accepts them. Compatible wildcard probes remain
-`unsupported` whole-config checks; they establish no shared modeled agreement.
-This correction changes no frozen contract or public result schema.
+config load, while compatible accepts them. Schema-3 compatible target profiles
+model the bounded edge wildcard, while legacy schema-1/2 contracts and v11
+remain `unknown`/`unsupported` for that route fragment. This changes no legacy
+frozen identity or public result schema.
 
 ## Raw request paths and SNI edge boundary
 
@@ -128,12 +136,16 @@ compatible configuration with leading/trailing wildcard route SNIs. Traditional
 Kong's route schema rejects the compatible fixture before serving a request;
 the harness separately requires `kong config parse` to fail with the specific
 `snis` validation errors. A generic Docker/startup failure cannot satisfy that
-check. Three accepted traditional exact-SNI/HTTP-bypass observations are exact.
-Seven compatible wildcard observations check fixed target tuples and the
-shared verifier's `Unknown`/`Unsupported` boundary; none count as conservative
-or exact model agreement. Existing `mixed` probes still test exact SNI on both
-flavors. This does not establish TLS certificate identity or a compatible-only
-Soundcheck proof profile.
+check. Five traditional and 21 compatible observations are exact under the
+selected pinned target; one compatible overlap is conservative. The compatible
+rows cover full- and partial-edge prefix/suffix positives, apex and lookalike
+negatives, uppercase and final-dot SNI, Host independence, and HTTP bypass.
+curl normalizes TLS hostnames, so `raw_sni_request.py` sends the six
+case/final-dot rows with verbatim SNI bytes. A curl-only attempt failed three
+independently fixed target tuples; those rows were retained and the transport
+corrected.
+Existing `mixed` probes still test exact SNI on both flavors. These checks do
+not establish TLS certificate identity or unsupported router behavior.
 
 ## Named Consumer/ACL slice
 

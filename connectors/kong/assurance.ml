@@ -74,6 +74,7 @@ let profile =
     unsupported =
       [ feature "unsupported-path-regex" "non-regular or untranslated regex constructs make the whole result unknown";
         feature "wildcard-sni" "wildcard route SNI is invalid for Kong 3.9.3 traditional routing; shared verification fails closed";
+        feature "invalid-sni-schema" "malformed exact route SNI rejected by pinned Kong 3.9.3 fails closed";
         feature "unrecognized-plugin" "unmodeled plugins can alter routing, guards or upstream targets; whole-config verification fails closed";
         feature "nested-plugin-reference" "explicit nested plugin relationships are not resolved";
         feature "consumer-scoped-plugin" "consumer-scoped plugins require a richer principal identity model";
@@ -101,7 +102,43 @@ let acl_profile =
         feature "auth-anonymous-fallback"
           "Key Auth anonymous fallback is excluded from named Consumer/ACL proofs" ] }
 
-let selected_profile ~acl = if acl then acl_profile else profile
+let selected_profile_for_target ?target ~acl () =
+  let base = if acl then acl_profile else profile in
+  match target with
+  | None -> base
+  | Some target ->
+    let compatible =
+      target.Target.router_flavor = Target.Traditional_compatible
+    in
+    let id =
+      Printf.sprintf "kong-oss-%s-%s-%s-v13"
+        (Target.version_string target.version)
+        (Target.router_flavor_string target.router_flavor)
+        (if acl then "consumer-acl" else "http")
+    in
+    { base with
+      id;
+      version = 13;
+      target =
+        Printf.sprintf "Kong OSS %s %s HTTP routing"
+          (Target.version_string target.version)
+          (Target.router_flavor_string target.router_flavor);
+      modeled =
+        base.modeled
+        @ (if compatible then
+             [ feature "compatible-wildcard-sni"
+                 "case-sensitive edge-wildcard SNI prefix/suffix matching over HTTPS, with HTTP bypass" ]
+           else []);
+      unsupported =
+        (List.filter
+           (fun (feature : feature) ->
+             feature.code <> "invalid-sni-schema"
+             && (not compatible || feature.code <> "wildcard-sni"))
+           base.unsupported)
+        @ [ feature "target-sni-schema"
+              "route SNIs outside the pinned router schema subset fail closed before proof" ] }
+
+let selected_profile ~acl = selected_profile_for_target ~acl ()
 
 let string_of_status = function
   | Within_profile -> "within_profile"
@@ -174,7 +211,7 @@ let plugin_findings ?(acl = false) ?service ?route plugins =
       @ specialized_rate_limit @ rate_limit_runtime)
     plugins
 
-let route_findings ?(acl = false) ?service (route : Ast.route) =
+let route_findings ?target ?(acl = false) ?service (route : Ast.route) =
   let location code detail = finding ?service ~route:route.name code detail in
   let routing =
     (if
@@ -185,10 +222,23 @@ let route_findings ?(acl = false) ?service (route : Ast.route) =
        [ location "route-header-regex"
            "route has a regex header value that is conservatively approximated" ]
      else [])
-    @ (if Lower.has_wildcard_sni route then
+    @ (match target with
+       | None when Lower.has_wildcard_sni route ->
          [ location "wildcard-sni"
              "route has wildcard SNI invalid in the traditional router; the shared profile fails closed" ]
-       else [])
+       | None
+         when List.exists
+                (fun sni -> not (Fragment.valid_legacy_exact_sni sni))
+                route.snis ->
+         [ location "invalid-sni-schema"
+             "route has an exact SNI rejected by the pinned traditional route schema" ]
+       | Some target
+         when List.exists
+                (fun sni -> not (Fragment.supported_target_sni target sni))
+                route.snis ->
+         [ location "target-sni-schema"
+             "route has an SNI outside the selected router's verified schema subset" ]
+       | None | Some _ -> [])
     @ (if route.has_sources_or_destinations then
          [ location "route-stream-match" "route has source or destination matching criteria" ]
        else [])
@@ -226,7 +276,7 @@ let route_findings ?(acl = false) ?service (route : Ast.route) =
   routing @ regex
   @ plugin_findings ~acl ?service ~route:route.name route.plugins
 
-let assess ?(acl = false) (config : Ast.config) =
+let assess ?target ?(acl = false) (config : Ast.config) =
   (* A cheap over-approximation only for assurance labels; actual overlap is
      queried separately by comparison/shadowing. Disjoint literal prefixes or
      disjoint method sets cannot compete. Other uncertain pairs stay visible. *)
@@ -243,9 +293,9 @@ let assess ?(acl = false) (config : Ast.config) =
     | Soundcheck_core.Ir.And terms -> List.find_map methods terms
     | _ -> None
   in
-  let policy = Lower.to_policy config in
+  let policy = Lower.to_policy ?target config in
   let uncertain_order =
-    Result.is_ok (Fragment.check ~allow_acl:acl config)
+    Result.is_ok (Fragment.check ?target ~allow_acl:acl config)
     && List.exists (fun (a : Soundcheck_core.Ir.rule) ->
       List.exists (fun (b : Soundcheck_core.Ir.rule) ->
         a.id <> b.id
@@ -302,11 +352,11 @@ let assess ?(acl = false) (config : Ast.config) =
       |> List.filter (fun (top : Ast.top_level_route) ->
              top.service = None && not top.unsupported_reference)
       |> List.concat_map (fun (top : Ast.top_level_route) ->
-             route_findings ~acl top.route))
+             route_findings ?target ~acl top.route))
     @ List.concat_map
       (fun (service : Ast.service) ->
         plugin_findings ~acl ~service:service.name service.plugins
-        @ List.concat_map (route_findings ~acl ~service:service.name) service.routes)
+        @ List.concat_map (route_findings ?target ~acl ~service:service.name) service.routes)
       config.services
     @ (if uncertain_order then
          [ finding "shared-route-order"
@@ -318,7 +368,9 @@ let assess ?(acl = false) (config : Ast.config) =
       List.exists
         (fun finding ->
           List.mem finding.code
-            [ "unsupported-path-regex"; "wildcard-sni"; "consumer-scoped-plugin";
+            [ "unsupported-path-regex"; "wildcard-sni"; "invalid-sni-schema";
+              "target-sni-schema";
+              "consumer-scoped-plugin";
               "unrecognized-plugin"; "nested-plugin-reference";
               "non-string-plugin-reference";
               "non-string-route-service-reference" ])
@@ -352,8 +404,8 @@ let features_json features =
   |> String.concat ","
   |> Printf.sprintf "[%s]"
 
-let profile_json ?(acl = false) () =
-  let profile = selected_profile ~acl in
+let profile_json ?target ?(acl = false) () =
+  let profile = selected_profile_for_target ?target ~acl () in
   Printf.sprintf
     "{\"schema_version\":1,\"id\":%s,\"connector\":%s,\"version\":%d,\"target\":%s,\"modeled\":%s,\"conservative\":%s,\"unsupported\":%s}"
     (json_string profile.id) (json_string profile.connector) profile.version
@@ -369,8 +421,8 @@ let human_features title features =
   in
   Printf.sprintf "%s:\n%s" title rows
 
-let profile_human ?(acl = false) () =
-  let profile = selected_profile ~acl in
+let profile_human ?target ?(acl = false) () =
+  let profile = selected_profile_for_target ?target ~acl () in
   String.concat "\n"
     [ Printf.sprintf "KONG ASSURANCE PROFILE  %s" profile.id;
       Printf.sprintf "Connector: %s" profile.connector;

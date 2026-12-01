@@ -17,3 +17,19 @@ services:
         paths: [/sni-edge-prefix]
         protocols: [https]
         snis: ['api.*']
+      - name: sni-partial-suffix
+        paths: [/sni-partial-suffix]
+        protocols: [https]
+        snis: ['*foo.example.com']
+      - name: sni-partial-prefix
+        paths: [/sni-partial-prefix]
+        protocols: [https]
+        snis: ['api*']
+      - name: sni-choice-suffix
+        paths: [/sni-choice]
+        protocols: [https]
+        snis: ['*.example.com']
+      - name: sni-choice-prefix
+        paths: [/sni-choice]
+        protocols: [https]
+        snis: ['api.*']

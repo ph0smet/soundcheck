@@ -4,12 +4,27 @@
 sni-edge-match|https|GET|/sni-edge-exact|unrelated.example|api.example.com|anonymous|-|allow|sni-edge-exact|sni-upstream|200|exact|traditional|-
 sni-edge-mismatch|https|GET|/sni-edge-exact|api.example.com|other.example.com|anonymous|-|deny|-|-|404|exact|traditional|-
 sni-edge-http-bypass|http|GET|/sni-edge-exact|unrelated.example|-|anonymous|-|deny|sni-edge-exact|sni-upstream|426|exact|traditional|-
-# Compatible-only target observations. The shared verifier returns whole-config
-# Unknown/Unsupported for every row; no modeled agreement is credited.
-wild-sni-suffix-subdomain|https|GET|/sni-edge-suffix|unrelated.example|a.example.com|anonymous|-|allow|sni-edge-suffix|sni-upstream|200|unsupported|traditional_compatible|-
-wild-sni-suffix-deep|https|GET|/sni-edge-suffix|-|a.b.example.com|anonymous|-|allow|sni-edge-suffix|sni-upstream|200|unsupported|traditional_compatible|-
-wild-sni-suffix-apex|https|GET|/sni-edge-suffix|-|example.com|anonymous|-|deny|-|-|404|unsupported|traditional_compatible|-
-wild-sni-suffix-lookalike|https|GET|/sni-edge-suffix|-|a.example.com.evil|anonymous|-|deny|-|-|404|unsupported|traditional_compatible|-
-wild-sni-prefix-subdomain|https|GET|/sni-edge-prefix|-|api.example.net|anonymous|-|allow|sni-edge-prefix|sni-upstream|200|unsupported|traditional_compatible|-
-wild-sni-prefix-negative|https|GET|/sni-edge-prefix|-|other.example.net|anonymous|-|deny|-|-|404|unsupported|traditional_compatible|-
-wild-sni-http-bypass|http|GET|/sni-edge-suffix|unrelated.example|-|anonymous|-|deny|sni-edge-suffix|sni-upstream|426|unsupported|traditional_compatible|-
+sni-edge-uppercase|https|GET|/sni-edge-exact|unrelated.example|API.EXAMPLE.COM|anonymous|-|deny|-|-|404|exact|both|-
+sni-edge-final-dot|https|GET|/sni-edge-exact|unrelated.example|api.example.com.|anonymous|-|deny|-|-|404|exact|both|-
+# Compatible-only target observations. Schema-3 target selection models the
+# bounded wildcard fragment; legacy shared v11 stays Unknown/Unsupported.
+wild-sni-suffix-subdomain|https|GET|/sni-edge-suffix|unrelated.example|a.example.com|anonymous|-|allow|sni-edge-suffix|sni-upstream|200|exact|traditional_compatible|-
+wild-sni-suffix-deep|https|GET|/sni-edge-suffix|-|a.b.example.com|anonymous|-|allow|sni-edge-suffix|sni-upstream|200|exact|traditional_compatible|-
+wild-sni-suffix-apex|https|GET|/sni-edge-suffix|-|example.com|anonymous|-|deny|-|-|404|exact|traditional_compatible|-
+wild-sni-suffix-lookalike|https|GET|/sni-edge-suffix|-|a.example.com.evil|anonymous|-|deny|-|-|404|exact|traditional_compatible|-
+wild-sni-suffix-uppercase|https|GET|/sni-edge-suffix|-|A.Example.Com|anonymous|-|deny|-|-|404|exact|traditional_compatible|-
+wild-sni-suffix-final-dot|https|GET|/sni-edge-suffix|-|a.example.com.|anonymous|-|deny|-|-|404|exact|traditional_compatible|-
+wild-sni-prefix-subdomain|https|GET|/sni-edge-prefix|-|api.example.net|anonymous|-|allow|sni-edge-prefix|sni-upstream|200|exact|traditional_compatible|-
+wild-sni-prefix-negative|https|GET|/sni-edge-prefix|-|other.example.net|anonymous|-|deny|-|-|404|exact|traditional_compatible|-
+wild-sni-prefix-uppercase|https|GET|/sni-edge-prefix|-|API.EXAMPLE.NET|anonymous|-|deny|-|-|404|exact|traditional_compatible|-
+wild-sni-prefix-final-dot|https|GET|/sni-edge-prefix|-|api.example.net.|anonymous|-|allow|sni-edge-prefix|sni-upstream|200|exact|traditional_compatible|-
+wild-sni-http-bypass|http|GET|/sni-edge-suffix|unrelated.example|-|anonymous|-|deny|sni-edge-suffix|sni-upstream|426|exact|traditional_compatible|-
+partial-sni-suffix-match|https|GET|/sni-partial-suffix|unrelated.example|xfoo.example.com|anonymous|-|allow|sni-partial-suffix|sni-upstream|200|exact|traditional_compatible|-
+partial-sni-suffix-empty|https|GET|/sni-partial-suffix|unrelated.example|foo.example.com|anonymous|-|allow|sni-partial-suffix|sni-upstream|200|exact|traditional_compatible|-
+partial-sni-suffix-miss|https|GET|/sni-partial-suffix|-|xfoo.example.com.evil|anonymous|-|deny|-|-|404|exact|traditional_compatible|-
+partial-sni-prefix-match|https|GET|/sni-partial-prefix|-|api.example.net|anonymous|-|allow|sni-partial-prefix|sni-upstream|200|exact|traditional_compatible|-
+partial-sni-prefix-empty|https|GET|/sni-partial-prefix|-|api|anonymous|-|allow|sni-partial-prefix|sni-upstream|200|exact|traditional_compatible|-
+partial-sni-prefix-miss|https|GET|/sni-partial-prefix|-|other.example.net|anonymous|-|deny|-|-|404|exact|traditional_compatible|-
+sni-choice-suffix-only|https|GET|/sni-choice|unrelated.example|x.example.com|anonymous|-|allow|sni-choice-suffix|sni-upstream|200|exact|traditional_compatible|-
+sni-choice-prefix-only|https|GET|/sni-choice|unrelated.example|api.other.net|anonymous|-|allow|sni-choice-prefix|sni-upstream|200|exact|traditional_compatible|-
+sni-choice-overlap|https|GET|/sni-choice|unrelated.example|api.example.com|anonymous|-|allow|sni-choice-suffix|sni-upstream|200|conservative|traditional_compatible|-

@@ -56,11 +56,25 @@ let read_file path =
   Fun.protect ~finally:(fun () -> close_in channel)
     (fun () -> really_input_string channel (in_channel_length channel))
 
-let confirm_unsupported source =
+let selected_target () =
+  match
+    Sys.getenv_opt "SOUNDCHECK_KONG_ORACLE_TARGET_VERSION",
+    Sys.getenv_opt "SOUNDCHECK_KONG_ORACLE_ROUTER_FLAVOR"
+  with
+  | None, None -> None
+  | Some version, Some router_flavor ->
+    (match Target.of_strings ~edition:"oss" ~version ~router_flavor with
+     | Ok target -> Some target
+     | Error reason -> prerr_endline reason; exit 2)
+  | _ ->
+    prerr_endline "both Kong oracle target version and router flavor are required";
+    exit 2
+
+let confirm_unsupported ?target source =
   (* Unsupported is a boundary check of the public verification pipeline, not
      agreement between a target decision and an invented model decision. In
      particular a solver timeout must never satisfy this expectation. *)
-  match Verify.run ~property:(Verify.No_anonymous_access "/") source with
+  match Verify.run ?target ~property:(Verify.No_anonymous_access "/") source with
   | Ok { Report.result = Report.Unknown _;
          assurance = Some { status = Report.Unsupported; _ }; _ } ->
     print_endline "unsupported\tunknown";
@@ -71,6 +85,7 @@ let confirm_unsupported source =
 
 let () =
   if Array.length Sys.argv < 9 then usage ();
+  let target = selected_target () in
   let source_ip = parse_source Sys.argv.(8) in
   (* The fixture, not the policy decision, assigns the abstract principal.
      In particular an invalid/missing key is anonymous even if Kong permits it
@@ -102,8 +117,8 @@ let () =
       (Plugin_support.all config)
   in
   let acl_mode = String.starts_with ~prefix:"consumer:" Sys.argv.(2) || active_acl in
-  (match Fragment.check ~allow_acl:acl_mode config with
-   | Error _ -> confirm_unsupported source
+  (match Fragment.check ?target ~allow_acl:acl_mode config with
+   | Error _ -> confirm_unsupported ?target source
    | Ok () -> ());
   (* A malformed active ACL fixture must not acquire an exact oracle decision
      merely because Consumer extraction produced an empty list. The missing-ACL
@@ -127,9 +142,9 @@ let () =
       source = source_ip;
       host = String.lowercase_ascii Sys.argv.(6);
       scheme = String.lowercase_ascii Sys.argv.(3);
-      sni = String.lowercase_ascii Sys.argv.(7) ; network_flow = None}
+      sni = Sys.argv.(7); network_flow = None }
   in
-  let policy = Lower.to_policy config in
+  let policy = Lower.to_policy ?target config in
   let routes =
     policy.rules
     |> List.filter (Ir.selected policy request)

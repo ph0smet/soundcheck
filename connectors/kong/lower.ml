@@ -247,23 +247,37 @@ let normalized_sni value =
 let has_wildcard_sni (route : Ast.route) =
   List.exists (fun sni -> String.contains sni '*') route.snis
 
+let precise_wildcard_sni target =
+  match target with
+  | Some { Target.router_flavor = Target.Traditional_compatible; _ } -> true
+  | None | Some _ -> false
+
+let sni_value_condition target sni =
+  let length = String.length sni in
+  if precise_wildcard_sni target && length > 1 && sni.[0] = '*' then
+    let value = normalized_sni sni in
+    Ir.Sni_suffix (String.sub value 1 (String.length value - 1))
+  else if precise_wildcard_sni target && length > 1 && sni.[length - 1] = '*' then
+    Ir.Sni_prefix (String.sub sni 0 (length - 1))
+  else Ir.Sni_is (normalized_sni sni)
+
 type sni_variant = Unscoped | Http_ignores_sni | Https_sni
 
-let sni_condition (variant : sni_variant) (route : Ast.route) : Ir.condition option =
+let sni_condition ?target (variant : sni_variant) (route : Ast.route) : Ir.condition option =
   match variant with
   | Unscoped -> None
   | Http_ignores_sni -> Some (Ir.Scheme_is "http")
-  | Https_sni when has_wildcard_sni route -> Some (Ir.Scheme_is "https")
+  | Https_sni when has_wildcard_sni route && not (precise_wildcard_sni target) ->
+    Some (Ir.Scheme_is "https")
   | Https_sni ->
     Some
       (Ir.And
          [ Ir.Scheme_is "https";
-           Ir.Or
-             (List.map (fun sni -> Ir.Sni_is (normalized_sni sni)) route.snis) ])
+           Ir.Or (List.map (sni_value_condition target) route.snis) ])
 
 (* Routing criteria only: which requests this route is a candidate to serve.
    Policy (auth) is deliberately NOT folded in — see {!Ir.rule}. *)
-let match_condition (variant : sni_variant) (path : string option)
+let match_condition ?target (variant : sni_variant) (path : string option)
     (route : Ast.route) : Ir.condition =
   let path_c = match path with None -> Ir.True | Some p -> path_condition p in
   let method_c =
@@ -273,7 +287,7 @@ let match_condition (variant : sni_variant) (path : string option)
   in
   let host_c = host_condition route.hosts in
   let header_c = header_condition route in
-  let sni_c = sni_condition variant route in
+  let sni_c = sni_condition ?target variant route in
   Ir.And
     (List.filter_map Fun.id
        [ Some path_c; Some method_c; host_c; header_c; sni_c ])
@@ -430,9 +444,10 @@ let detailed_path_order config =
   | [] -> true
   | first :: rest -> List.for_all (fun route -> signature route = signature first) rest
 
-let unmodelled_match (variant : sni_variant) (route : Ast.route) : bool =
+let unmodelled_match ?target (variant : sni_variant) (route : Ast.route) : bool =
   route.has_sources_or_destinations
-  || (variant = Https_sni && has_wildcard_sni route)
+  || (variant = Https_sni && has_wildcard_sni route
+      && not (precise_wildcard_sni target))
   || List.exists (fun (_, values) -> is_header_regex values) (routable_headers route)
   || List.exists (fun h -> String.lowercase_ascii h <> h) route.hosts
   || List.exists (fun h -> String.contains h ':' || String.contains h '*') route.hosts
@@ -465,7 +480,7 @@ let priority_of ?(detailed = false) ~(regex_priority : int) ~(include_sni : bool
    well-defined priority. Both pinned routers split paths before ordering;
    compatible groups regex paths / same-length prefixes. Only the justified
    common partial order above is retained. Variants keep one entity identity. *)
-let rules_of_route ?(decision = Ir.Allow) config (service : Ast.service)
+let rules_of_route ?target ?(decision = Ir.Allow) config (service : Ast.service)
     (route : Ast.route) : Ir.rule list =
   if
     not
@@ -494,14 +509,16 @@ let rules_of_route ?(decision = Ir.Allow) config (service : Ast.service)
              routes, even for syntax shared by both flavors. Such a match must
              never suppress another candidate or prove definite functionality. *)
           let regex = Option.fold ~none:false ~some:Fragment.is_regex_path path in
-          let match_complete = not regex && not (unmodelled_match variant route) in
+          let match_complete =
+            not regex && not (unmodelled_match ?target variant route)
+          in
           let priority =
             priority_of ~detailed:(detailed_path_order config)
               ~regex_priority:route.regex_priority
               ~include_sni:(variant = Https_sni) route path
           in
           { id = route.name;
-            match_ = match_condition variant path route;
+            match_ = match_condition ?target variant path route;
             match_complete;
             guard;
             guard_complete;
@@ -512,12 +529,12 @@ let rules_of_route ?(decision = Ir.Allow) config (service : Ast.service)
         variants)
     paths
 
-let to_policy (cfg : Ast.config) : Ir.policy =
+let to_policy ?target (cfg : Ast.config) : Ir.policy =
   let service_rules =
     List.concat_map
       (fun (service : Ast.service) ->
         if not service.enabled then []
-        else List.concat_map (rules_of_route cfg service) service.routes)
+        else List.concat_map (rules_of_route ?target cfg service) service.routes)
       cfg.services
   in
   let no_service : Ast.service =
@@ -536,7 +553,7 @@ let to_policy (cfg : Ast.config) : Ir.policy =
     |> List.filter (fun (top : Ast.top_level_route) ->
            top.service = None && not top.unsupported_reference)
     |> List.concat_map (fun (top : Ast.top_level_route) ->
-           rules_of_route ~decision:Ir.Deny cfg no_service top.route)
+           rules_of_route ?target ~decision:Ir.Deny cfg no_service top.route)
   in
   let rules = service_rules @ service_less_rules in
   { request_domain =

@@ -34,7 +34,8 @@ a solver-backed proof, a checked model-level counterexample, or an explicit
 non-proof result. Agents can use that feedback to revise a candidate while the
 frozen verification interface keeps the requirement fixed.
 
-Today, Soundcheck verifies **decK-style Kong OSS 3.9.3 configurations** under the
+Today, Soundcheck verifies **decK-style Kong OSS 3.9.3 configurations** and,
+through strict schema-3 target selection, **OSS 3.9.5 configurations** under the
 `traditional` and `traditional_compatible` HTTP routers, and **static Kubernetes
 RBAC snapshots** with versioned read/write authorization, selected subresources,
 conditional apply/PUT checks, independently frozen custom APIs and non-resource
@@ -168,8 +169,8 @@ or CI job.
 
 | Capability | Current support |
 | --- | --- |
-| Targets | Kong OSS 3.9.3 decK YAML; static Kubernetes RBAC JSON Lists, with versioned v1.34.0 profiles over explicit base-resource and subresource operation catalogues |
-| Verification | Six Kong property templates, three Kong frozen contract kinds, and paired RBAC access contracts |
+| Targets | Pinned Kong OSS 3.9.3/3.9.5 decK YAML and router profiles; static Kubernetes RBAC JSON Lists, with versioned v1.34.0 profiles over explicit base-resource and subresource operation catalogues |
+| Verification | Six Kong property templates, four Kong frozen contract kinds, and paired RBAC access contracts |
 | Verdicts | `proved`, `violated`, `vacuous`, `inconsistent`, or `unknown` |
 | Comparisons | Kong decision/routing equivalence; RBAC decision preservation outside a frozen change scope |
 | Interfaces | CLI/library, schema-v10 JSON, frozen MCP, GitHub annotations and the Action for both targets; local web workspaces for Kong and RBAC |
@@ -543,6 +544,21 @@ preflight bypass, query/body credentials, and incomplete Consumer snapshots
 fail closed. The existing schema-1 contracts and general verification retain
 v11's anonymous/authenticated abstraction.
 
+Strict schema-3 Kong contracts pin `target.edition: oss`, version `3.9.3` or
+`3.9.5`, and `router_flavor: traditional` or `traditional_compatible`. Each
+combination has a distinct v13 assurance profile; `soundcheck profile kong
+--contract FILE` prints the one selected by a frozen artifact. The compatible
+profile models one edge wildcard in a route SNI with case-sensitive prefix or
+suffix matching. Traditional still rejects wildcard route SNIs, and legacy
+schema-1/2 contracts retain their existing 3.9.3 shared-profile meaning for
+valid configs. The shared profile now fails closed on malformed exact route
+SNIs rejected by pinned Kong at config load.
+Schema-3 `scope.scheme: https` may include one exact lowercase ASCII DNS
+`scope.sni`; this limits the frozen obligations and repair boundary to that
+TLS name. Omitting both fields retains all schemes and SNI values. The
+[target scope and conformance basis](docs/plans/2026-12-kong-target-profiles.md)
+documents the pinned source, target probes, and exclusions.
+
 Important boundaries include:
 
 - Literal paths, normalized request paths, methods, lowercase exact hosts,
@@ -569,8 +585,8 @@ Important boundaries include:
 - Parser/lowering fidelity, the encoder, witness validator, Z3, the supported
   Kong assumptions, and trusted CI deployment remain in the trust boundary.
 
-The [semantic evidence inventory](bench/kong/SEMANTIC-COVERAGE.md) maps every
-profile feature to pinned Kong source, lowering ownership, regressions, available
+The [v11 semantic evidence inventory](bench/kong/SEMANTIC-COVERAGE.md) maps its
+profile features to pinned Kong source, lowering ownership, regressions, available
 target samples, and explicit gaps. It is evidence bookkeeping, not a public
 result schema, a coverage percentage, or a completeness certificate.
 

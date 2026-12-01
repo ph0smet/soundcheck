@@ -62,6 +62,8 @@ let rec cond (c : Ir.condition) : string =
   | Ir.Host_matches re -> Printf.sprintf "(str.in_re host %s)" (Regex.to_smt re)
   | Ir.Scheme_is scheme -> Printf.sprintf "(= scheme %s)" (smt_str scheme)
   | Ir.Sni_is sni -> Printf.sprintf "(= sni %s)" (smt_str sni)
+  | Ir.Sni_prefix prefix -> Printf.sprintf "(str.prefixof %s sni)" (smt_str prefix)
+  | Ir.Sni_suffix suffix -> Printf.sprintf "(str.suffixof %s sni)" (smt_str suffix)
   | Ir.Header_has (name, value) ->
     header_symbol name value
   | Ir.Not c -> Printf.sprintf "(not %s)" (cond c)

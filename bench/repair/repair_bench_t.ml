@@ -12,6 +12,9 @@ let contains text fragment =
 let secret = "PRIVATE_REPAIR_SENTINEL_42aa"
 let contract = "schema_version: 1\nkind: authenticated-access\nscope: {path_prefix: /" ^ secret ^ "}\n"
 let spec = ok (Contract_spec.parse_string contract)
+let weakened_spec =
+  ok (Contract_spec.parse_string
+        "schema_version: 1\nkind: authenticated-access\nscope: {path_prefix: /weakened}\n")
 let task ?(id = "task") ?(config = "before.yaml") ?(contract = "contract.yaml") () : Pilot.case =
   { id; config; contract; provenance = Pilot.Synthetic }
 let entry ?(task = "task") ?(id = "try-1") ?(config = "candidate.yaml") () =
@@ -154,7 +157,7 @@ let () =
     (fun r -> { r with Compare.contract_report = { r.Compare.contract_report with Report.result = Report.Vacuous } });
     (fun _ -> report ~status:Report.Unsupported spec Report.Proved Compare.Valid_repair);
     (fun _ -> report ~codes:[secret] spec Report.Proved Compare.Valid_repair);
-    (fun r -> { r with Compare.frozen_spec = { spec with path_prefix = "/weakened" } });
+    (fun r -> { r with Compare.frozen_spec = weakened_spec });
   ] in
   List.iteri (fun index change ->
     let rows = run ~read_suite ~read_candidate
