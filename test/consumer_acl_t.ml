@@ -112,6 +112,10 @@ allowed_consumers: [alice]
     (run property
        (replace_once baseline "- name: acl\n"
           "- name: jwt\n            config: {}\n          - name: acl\n"));
+  expect_unsupported "non-HTTP ACL plugin protocol must fail closed"
+    (run property
+       (replace_once baseline "- name: acl\n"
+          "- name: acl\n            protocols: [grpc]\n"));
   expect_unsupported "duplicate ACL at equivalent route scope must fail closed"
     (run property
        (replace_once baseline "services:\n"

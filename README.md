@@ -535,7 +535,8 @@ dune exec soundcheck -- profile kong --profile-version 12 --format human
 
 The second command describes `kong-consumer-acl-http-v12`, selected only by a
 schema-2 `consumer-acl-access` contract. It models named Consumers with a
-complete frozen group map, one effective header-only Key Auth and ACL allow
+complete frozen group map, one effective HTTP/HTTPS-only header Key Auth and
+ACL allow
 configuration on each active HTTP route, and an externally enforced credential
 identity assumption. Other authentication providers, anonymous fallback,
 preflight bypass, query/body credentials, and incomplete Consumer snapshots

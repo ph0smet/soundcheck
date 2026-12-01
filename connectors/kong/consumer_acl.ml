@@ -78,7 +78,14 @@ let check_route cfg (service : Ast.service) (route : Ast.route) =
   match required "key-auth", required "acl" with
   | Error reason, _ | _, Error reason -> Error reason
   | Ok key_auth, Ok acl ->
-    if key_auth.anonymous_fallback then
+    let http_only (plugin : Ast.plugin) =
+      plugin.protocols <> []
+      && List.for_all (fun protocol -> List.mem protocol [ "http"; "https" ])
+           plugin.protocols
+    in
+    if not (http_only key_auth && http_only acl) then
+      Error (where ^ " requires HTTP/HTTPS-only Key Auth and ACL plugin protocols")
+    else if key_auth.anonymous_fallback then
       Error (where ^ " has Key Auth anonymous fallback")
     else if not key_auth.run_on_preflight then
       Error (where ^ " bypasses Key Auth on preflight")

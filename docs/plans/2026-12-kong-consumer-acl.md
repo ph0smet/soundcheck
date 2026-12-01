@@ -41,7 +41,7 @@ after source review. KONG-1's fail-closed v11 correction is this slice's base.
    availability and the binding of a valid credential to its Consumer as
    explicit external identity assumptions; no secret is embedded in a frozen
    artifact or evidence bundle.
-2. On every active HTTP route in this initial profile, require exactly one effective enabled HTTP Key
+2. On every active HTTP route in this initial profile, require exactly one effective enabled HTTP/HTTPS-only Key
    Auth configuration and one effective ACL `allow` configuration. Resolve
    their route/service/global scopes with existing precedence. Require
    `run_on_preflight: true`, the header-only source above, no anonymous fallback,
