@@ -619,6 +619,114 @@
     "bytes": 2925,
     "sha256": "865d2dcda0713d1cfaf8d871a2c9efb5654e1872b24a3dfbb115ea9577cf36d6"
   },
+  "rejections/replacement-direct-role-ref-update/after.json": {
+    "bytes": 2972,
+    "sha256": "90beba71510d739e2aed865eebc112c7da496f7fdbe74a0937ace4620e95ec65"
+  },
+  "rejections/replacement-direct-role-ref-update/before.json": {
+    "bytes": 2972,
+    "sha256": "62396cfb7d2943c1577e463e3277b9732079d616a76fba8fdd3aceb3438c6998"
+  },
+  "rejections/replacement-direct-role-ref-update/contract.json": {
+    "bytes": 2225,
+    "sha256": "efecaad366061f75a3e886fc931425a14301d2ca2ce786c81fb106a4a3e0d16c"
+  },
+  "rejections/replacement-missing-must-allow/after.json": {
+    "bytes": 2972,
+    "sha256": "90beba71510d739e2aed865eebc112c7da496f7fdbe74a0937ace4620e95ec65"
+  },
+  "rejections/replacement-missing-must-allow/before.json": {
+    "bytes": 2972,
+    "sha256": "62396cfb7d2943c1577e463e3277b9732079d616a76fba8fdd3aceb3438c6998"
+  },
+  "rejections/replacement-missing-must-allow/contract.json": {
+    "bytes": 2382,
+    "sha256": "34f9279f5eb7e34a1eb049b0f76300bf8c9e6896b60bd5747c2a5b35ad89b72d"
+  },
+  "rejections/replacement-multiple-pairs/after.json": {
+    "bytes": 2972,
+    "sha256": "90beba71510d739e2aed865eebc112c7da496f7fdbe74a0937ace4620e95ec65"
+  },
+  "rejections/replacement-multiple-pairs/before.json": {
+    "bytes": 2972,
+    "sha256": "62396cfb7d2943c1577e463e3277b9732079d616a76fba8fdd3aceb3438c6998"
+  },
+  "rejections/replacement-multiple-pairs/contract.json": {
+    "bytes": 2699,
+    "sha256": "d84816ba28cb9494e2a02a5e74b6361cf112c1b765d073c32c07184c4f93d1a1"
+  },
+  "rejections/replacement-nonadjacent-pair/after.json": {
+    "bytes": 2972,
+    "sha256": "90beba71510d739e2aed865eebc112c7da496f7fdbe74a0937ace4620e95ec65"
+  },
+  "rejections/replacement-nonadjacent-pair/before.json": {
+    "bytes": 2972,
+    "sha256": "62396cfb7d2943c1577e463e3277b9732079d616a76fba8fdd3aceb3438c6998"
+  },
+  "rejections/replacement-nonadjacent-pair/contract.json": {
+    "bytes": 2528,
+    "sha256": "d8a5acaf3ecc3488c9f422fa131eb5715c1877754d980cd0ae6e5473a5d25ef4"
+  },
+  "rejections/replacement-role-pair/after.json": {
+    "bytes": 2972,
+    "sha256": "90beba71510d739e2aed865eebc112c7da496f7fdbe74a0937ace4620e95ec65"
+  },
+  "rejections/replacement-role-pair/before.json": {
+    "bytes": 2972,
+    "sha256": "62396cfb7d2943c1577e463e3277b9732079d616a76fba8fdd3aceb3438c6998"
+  },
+  "rejections/replacement-role-pair/contract.json": {
+    "bytes": 2374,
+    "sha256": "014fe053bd21fc4545d35be05b65b5995648dd6e7098a199bee4935741f62e43"
+  },
+  "rejections/replacement-unchanged-role-ref/after.json": {
+    "bytes": 2972,
+    "sha256": "62396cfb7d2943c1577e463e3277b9732079d616a76fba8fdd3aceb3438c6998"
+  },
+  "rejections/replacement-unchanged-role-ref/before.json": {
+    "bytes": 2972,
+    "sha256": "62396cfb7d2943c1577e463e3277b9732079d616a76fba8fdd3aceb3438c6998"
+  },
+  "rejections/replacement-unchanged-role-ref/contract.json": {
+    "bytes": 2380,
+    "sha256": "24880a1d16d3ce7155a590cd2bb7711e696933b327d3508f75bdab0738545ad6"
+  },
+  "rejections/replacement-unresolved-role/after.json": {
+    "bytes": 2969,
+    "sha256": "d9931890b63e6973ef3da14fea570e5b3616fbeebfeff06550ead039e020f22e"
+  },
+  "rejections/replacement-unresolved-role/before.json": {
+    "bytes": 2972,
+    "sha256": "62396cfb7d2943c1577e463e3277b9732079d616a76fba8fdd3aceb3438c6998"
+  },
+  "rejections/replacement-unresolved-role/contract.json": {
+    "bytes": 2380,
+    "sha256": "24880a1d16d3ce7155a590cd2bb7711e696933b327d3508f75bdab0738545ad6"
+  },
+  "rejections/replacement-v1-repeated-target/after.json": {
+    "bytes": 2972,
+    "sha256": "90beba71510d739e2aed865eebc112c7da496f7fdbe74a0937ace4620e95ec65"
+  },
+  "rejections/replacement-v1-repeated-target/before.json": {
+    "bytes": 2972,
+    "sha256": "62396cfb7d2943c1577e463e3277b9732079d616a76fba8fdd3aceb3438c6998"
+  },
+  "rejections/replacement-v1-repeated-target/contract.json": {
+    "bytes": 2335,
+    "sha256": "7947b9e7cf3f914c7ffd841f375b5a200d227bb464ad9dda818530ff76519088"
+  },
+  "rejections/replacement-v2-repeated-target/after.json": {
+    "bytes": 2972,
+    "sha256": "90beba71510d739e2aed865eebc112c7da496f7fdbe74a0937ace4620e95ec65"
+  },
+  "rejections/replacement-v2-repeated-target/before.json": {
+    "bytes": 2972,
+    "sha256": "62396cfb7d2943c1577e463e3277b9732079d616a76fba8fdd3aceb3438c6998"
+  },
+  "rejections/replacement-v2-repeated-target/contract.json": {
+    "bytes": 2380,
+    "sha256": "220affbc69020bc3df2fcf8217a1c8d72fb7c6bbb7b13357173e3e10495c2bdb"
+  },
   "rejections/role-before-binding/after.json": {
     "bytes": 2030,
     "sha256": "0ab6536056eb3746d3ef132fa9124213316bc918ea8cb928f1bd1b113b0fdebb"
@@ -761,7 +869,7 @@
   },
   "rejections/unknown-version/contract.json": {
     "bytes": 2752,
-    "sha256": "bb0d73c3d1292f61f18db89a89827fc59835e8f0844bf4c48c48b81cdda2c8f9"
+    "sha256": "f6e7c8671384ca042b799fc2ee149d2644fa880da92bcc5fbb98a68d3d9ae79e"
   },
   "rejections/v1-delete/after.json": {
     "bytes": 2030,
@@ -1070,6 +1178,118 @@
   "rolebinding-delete-wrong-name/expected.json": {
     "bytes": 440,
     "sha256": "38dd01f12b71d216a10f02000df2f360891308d433405cc22f2f2026a94da995"
+  },
+  "same-name-binding-gap-loses-required-access/after.json": {
+    "bytes": 2514,
+    "sha256": "64e0aae651fa2be2ecdcff1d03924b3a020c5a606acc723cad3bec45343b93e5"
+  },
+  "same-name-binding-gap-loses-required-access/before.json": {
+    "bytes": 2514,
+    "sha256": "d3ea9e96a6cb3524801612a19288e6803d05ac4ba52350ebb16ed073390ed08b"
+  },
+  "same-name-binding-gap-loses-required-access/contract.json": {
+    "bytes": 2380,
+    "sha256": "24880a1d16d3ce7155a590cd2bb7711e696933b327d3508f75bdab0738545ad6"
+  },
+  "same-name-binding-gap-loses-required-access/expected.json": {
+    "bytes": 2079,
+    "sha256": "c028de45676c8b15830a3ca6d3ee3aaecd09575e0c3dd71c05b51742c1886540"
+  },
+  "same-name-binding-missing-bind-and-coverage/after.json": {
+    "bytes": 2763,
+    "sha256": "422a0e41c97a4c3f3ba111b5928b54d748f58e2a340a53ec22d3f75b34e6d426"
+  },
+  "same-name-binding-missing-bind-and-coverage/before.json": {
+    "bytes": 2763,
+    "sha256": "ab64624625b7b4524ff2531f16aee4f79566a06b27506c2cb0da5802cb569a7c"
+  },
+  "same-name-binding-missing-bind-and-coverage/contract.json": {
+    "bytes": 2380,
+    "sha256": "24880a1d16d3ce7155a590cd2bb7711e696933b327d3508f75bdab0738545ad6"
+  },
+  "same-name-binding-missing-bind-and-coverage/expected.json": {
+    "bytes": 2667,
+    "sha256": "aec63e04308fa9a8e6165d6f5d0a2d80d849944c6ba6d783acf18d49171910c9"
+  },
+  "same-name-binding-missing-create/after.json": {
+    "bytes": 2950,
+    "sha256": "8ebc10aaf365fba1722cf6170e3ac77dd06bdacf0543b558f89b198f9ece8ee4"
+  },
+  "same-name-binding-missing-create/before.json": {
+    "bytes": 2950,
+    "sha256": "94abd3de773ff0b3fcee4a793762072de373ba4948208d11bf53fde84729b786"
+  },
+  "same-name-binding-missing-create/contract.json": {
+    "bytes": 2380,
+    "sha256": "24880a1d16d3ce7155a590cd2bb7711e696933b327d3508f75bdab0738545ad6"
+  },
+  "same-name-binding-missing-create/expected.json": {
+    "bytes": 1899,
+    "sha256": "6644fb65a654fc54cd5caea7ac434acc80e78b71475924b57eecff0c17fc95e2"
+  },
+  "same-name-binding-missing-delete/after.json": {
+    "bytes": 2950,
+    "sha256": "06ef3d9112851e4dae1c308390f96ed41bafe048e99d7438f95d4860dbd04678"
+  },
+  "same-name-binding-missing-delete/before.json": {
+    "bytes": 2950,
+    "sha256": "a67b5f29a31df9772e5e8041015276ff475784e47024dcb082a6f053a3da69b0"
+  },
+  "same-name-binding-missing-delete/contract.json": {
+    "bytes": 2380,
+    "sha256": "24880a1d16d3ce7155a590cd2bb7711e696933b327d3508f75bdab0738545ad6"
+  },
+  "same-name-binding-missing-delete/expected.json": {
+    "bytes": 1902,
+    "sha256": "0fb6dfbf39c94dad7f99458356daf2604112f492a9958044baca0c9e38585ce9"
+  },
+  "same-name-binding-self-revoked-authority/after.json": {
+    "bytes": 2886,
+    "sha256": "797bb3cd8cdcb376b8f0c6914d26739379edfab2ac8b0b318f826dfd5f16a87c"
+  },
+  "same-name-binding-self-revoked-authority/before.json": {
+    "bytes": 2892,
+    "sha256": "a1ad45ef20773186ccf07a9e5eed6cfddd18f307f816f32d7a956bf8d055a530"
+  },
+  "same-name-binding-self-revoked-authority/contract.json": {
+    "bytes": 2380,
+    "sha256": "24880a1d16d3ce7155a590cd2bb7711e696933b327d3508f75bdab0738545ad6"
+  },
+  "same-name-binding-self-revoked-authority/expected.json": {
+    "bytes": 1899,
+    "sha256": "6644fb65a654fc54cd5caea7ac434acc80e78b71475924b57eecff0c17fc95e2"
+  },
+  "same-name-binding-with-backup/after.json": {
+    "bytes": 2972,
+    "sha256": "90beba71510d739e2aed865eebc112c7da496f7fdbe74a0937ace4620e95ec65"
+  },
+  "same-name-binding-with-backup/before.json": {
+    "bytes": 2972,
+    "sha256": "62396cfb7d2943c1577e463e3277b9732079d616a76fba8fdd3aceb3438c6998"
+  },
+  "same-name-binding-with-backup/contract.json": {
+    "bytes": 2380,
+    "sha256": "24880a1d16d3ce7155a590cd2bb7711e696933b327d3508f75bdab0738545ad6"
+  },
+  "same-name-binding-with-backup/expected.json": {
+    "bytes": 1882,
+    "sha256": "7805d412a851de34b9863313afe175924668a1e521c81783a6ecc49d91836833"
+  },
+  "same-name-cluster-binding-with-backup/after.json": {
+    "bytes": 2924,
+    "sha256": "936897a28c73be257d37569cb9f50d070e07b5e8c132319edda7815d4a2711fa"
+  },
+  "same-name-cluster-binding-with-backup/before.json": {
+    "bytes": 2924,
+    "sha256": "784ee01b26331bd9e67598d4e0811d8ca3fb4dc8c5ec2f7f96d777fa1002c777"
+  },
+  "same-name-cluster-binding-with-backup/contract.json": {
+    "bytes": 2402,
+    "sha256": "46fc66f49dfdc5632ba77c90cc091eee35b87953291141def929966f6d6f0dcd"
+  },
+  "same-name-cluster-binding-with-backup/expected.json": {
+    "bytes": 1882,
+    "sha256": "7805d412a851de34b9863313afe175924668a1e521c81783a6ecc49d91836833"
   },
   "sixteen-deletions/after.json": {
     "bytes": 2021,

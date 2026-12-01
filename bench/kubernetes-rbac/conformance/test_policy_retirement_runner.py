@@ -25,7 +25,7 @@ def native(case):
         return value
     if case['mode']=='change':return single(0)
     states=campaign.states_for(case);steps=[]
-    for i in range(len(case['expected']['steps'])):
+    for i in range(case['expected']['failed_step'] or len(case['expected']['steps'])):
         steps.append(dict(index=i+1,before_sha256=campaign.hashlib.sha256(campaign.sequence.native_state_bytes(case,states,i)).hexdigest(),
             after_sha256=campaign.hashlib.sha256(campaign.sequence.native_state_bytes(case,states,i+1)).hexdigest(),native=single(i)['data']))
     return dict(returncode=0,data=dict(schema_version=1,kind='rbac_policy_sequence_native',valid=True,validation_errors=[],
@@ -35,7 +35,7 @@ def native(case):
 def production(case,reference):
     expected=case['expected'];spec=case['contract'];nested=spec['requirements'];mode=case['mode']
     states=campaign.states_for(case);sources=[campaign.sequence.native_state_bytes(case,states,i) for i in range(len(states))]
-    frozen=dict(schema_version=2,kind=spec['kind'],canonical=json.dumps(spec))
+    frozen=dict(schema_version=spec['schema_version'],kind=spec['kind'],canonical=json.dumps(spec))
     def report(result,property_,outer=False):
         return dict(schema_version=10,result=result,property=property_,
             assurance=dict(profile=campaign.change.controller.PROFILE,status='within_profile',findings=[]),
@@ -46,8 +46,8 @@ def production(case,reference):
         candidate=report('violated' if expected['result']=='contract_failed' else 'proved','kubernetes-rbac-access')
         comparison=copy.deepcopy(candidate) if candidate['result']=='violated' else report('violated' if expected['phase']=='final_verification' else 'proved','rbac-repair-preservation')
         final=dict(candidate_report=candidate,comparison_report=comparison)
-    value=dict(schema_version=2,kind=spec['kind'],result=expected['result'],reason='fixture',
-        assurance=dict(profile='kubernetes-rbac-v1.34-policy-'+('change' if mode=='change' else 'sequence')+'-v2',status='within_profile'),
+    value=dict(schema_version=spec['schema_version'],kind=spec['kind'],result=expected['result'],reason='fixture',
+        assurance=dict(profile='kubernetes-rbac-v1.34-policy-'+('change' if mode=='change' else 'sequence')+'-v'+str(spec['schema_version']),status='within_profile'),
         frozen_spec=frozen,inputs=campaign.change.input_identities(case),verification=final)
     if mode=='change':
         value['authorization']=model_execution(campaign.single_case(case,0),reference)['data']['authorization']
@@ -101,7 +101,7 @@ def evidence(folder,case,report,sources,executable):
             result=final['comparison_report']['result'],
             candidate_report=dict(path='candidate-report.json',sha256=campaign.hashlib.sha256(files['verification/candidate-report.json']).hexdigest()),
             report=dict(path='report.json',sha256=campaign.hashlib.sha256(files['verification/report.json']).hexdigest())))
-    manifest=dict(schema_version=2,kind=spec['kind']+'-evidence',inputs=report['inputs'],authorization_method='deterministic-native-rbac-policy-coverage',
+    manifest=dict(schema_version=spec['schema_version'],kind=spec['kind']+'-evidence',inputs=report['inputs'],authorization_method='deterministic-native-rbac-policy-coverage',
         provenance=dict(executable_sha256=campaign.digest(executable)),verification='not_executed' if report['verification'] is None else 'see verification/manifest.json')
     if mode=='sequence':
         for i,data in enumerate(sources):files['states/state-%03d.json'%i]=data
@@ -153,9 +153,9 @@ def rewrite_artifact(folder,relative,mutate):
 class RetirementConsumerTests(unittest.TestCase):
     def test_frozen_inventory(self):
         campaign.audit_pins(campaign.planned_inputs(),campaign.read_json(campaign.HERE/'inputs.json'))
-        self.assertEqual(len(campaign.cases()),49);self.assertEqual(len(campaign.rejections()),29)
-        self.assertEqual(len({c['id'] for c in campaign.cases()}),49)
-        self.assertEqual(sum(len(c['expected']['steps']) for c in campaign.cases()),83)
+        self.assertEqual(len(campaign.cases()),56);self.assertEqual(len(campaign.rejections()),38)
+        self.assertEqual(len({c['id'] for c in campaign.cases()}),56)
+        self.assertEqual(sum(len(c['expected']['steps']) for c in campaign.cases()),97)
         for mutation in ['missing','extra','changed']:
             inputs=campaign.planned_inputs()
             if mutation=='missing':inputs.pop(next(iter(inputs)))
@@ -206,6 +206,34 @@ class RetirementConsumerTests(unittest.TestCase):
             else:value['inputs']['before']['sha256']='0'*64
             value['frozen_spec']['canonical']=json.dumps(spec)
             with self.assertRaises(RuntimeError):campaign.audit_production(changed,case,reference['data'],sources)
+
+    def test_schema3_gap_and_frozen_identity_are_bound(self):
+        for name in ['same-name-binding-with-backup','same-name-binding-gap-loses-required-access']:
+            case=selected(name);reference=native(case);campaign.audit_native(reference,case)
+            good,sources=production(case,reference);campaign.audit_production(good,case,reference['data'],sources)
+            with tempfile.TemporaryDirectory() as root:
+                folder=Path(root)/'bundle';executable=Path(root)/'soundcheck';executable.write_bytes(b'fixture')
+                evidence(folder,case,good['data'],sources,executable)
+                campaign.audit_evidence(folder,good['data'],case,executable)
+            for mutation in ['gap-state','outer-version','profile','role-ref','invariant']:
+                changed=copy.deepcopy(good);value=changed['data']
+                if mutation=='gap-state':value['states'][1]['digest']['sha256']='0'*64
+                elif mutation=='outer-version':value['schema_version']=2
+                elif mutation=='profile':value['assurance']['profile']='kubernetes-rbac-v1.34-policy-sequence-v2'
+                else:
+                    spec=copy.deepcopy(case['contract'])
+                    if mutation=='role-ref':spec['steps'][1]['target']['name']='different'
+                    else:spec['invariants']=[]
+                    value['frozen_spec']['canonical']=json.dumps(spec)
+                with self.subTest(name=name,mutation=mutation),self.assertRaises(RuntimeError):
+                    campaign.audit_production(changed,case,reference['data'],sources)
+
+    def test_first_step_rejection_has_only_native_executed_prefix(self):
+        case=selected('same-name-binding-missing-delete');reference=native(case)
+        self.assertEqual(len(reference['data']['steps']),1)
+        campaign.audit_native(reference,case)
+        changed=copy.deepcopy(reference);changed['data']['steps'].append(copy.deepcopy(changed['data']['steps'][0]))
+        with self.assertRaises(RuntimeError):campaign.audit_native(changed,case)
 
     def test_baseline_and_post_state_invariants_cannot_be_skipped(self):
         for name in ['baseline-required-access-missing','retire-before-replacement-loses-invariant','temporary-in-scope-secret-grant','repair-goal-is-final-only']:
@@ -278,8 +306,11 @@ class RetirementConsumerTests(unittest.TestCase):
                         campaign.audit_evidence(folder,good['data'],case,executable)
 
     def test_completion_requires_every_case_operation_state_and_witness(self):
-        good=dict(failures=[],native_only=False,native_cases=49,native_boundaries=29,native_steps=83,native_state_checks=60,
-            model_cases=49,model_boundaries=29,witness_replays=8,witness_native_checks=16,
+        cases=campaign.cases();boundaries=campaign.rejections();witnesses=sum(c['expected']['witness'] is not None for c in cases)
+        good=dict(failures=[],native_only=False,native_cases=len(cases),native_boundaries=len(boundaries),
+            native_steps=sum(len(c['expected']['steps']) for c in cases),
+            native_state_checks=sum(len(c['expected']['state_checks']) for c in cases),
+            model_cases=len(cases),model_boundaries=len(boundaries),witness_replays=witnesses,witness_native_checks=2*witnesses,
             native_linkage_verified=True,inputs_unchanged=True,binaries_unchanged=True,
             cases={c['id']:dict(accepted=c['expected']['accepted'],result=c['expected']['result']) for c in campaign.cases()})
         campaign.audit_completion(good)

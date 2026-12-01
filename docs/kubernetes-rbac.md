@@ -27,7 +27,9 @@ does not change the access schemas described here. The separate
 [`rbac sequence` workflow](rbac-policy-sequences.md) freezes an ordered list of
 edits, checks authority from each preceding state, and preserves out-of-scope
 permissions after every step while requiring final access compliance. Schema 2
-also supports selected requirements at the original and every resulting state.
+also supports selected requirements at the original and every resulting state;
+schema 3 adds one adjacent same-name binding delete/create pair with a named
+must-allow requirement through its visible gap.
 
 Start with the [repair walkthrough](kubernetes-rbac-quickstart.md), or use the
 [owner-reviewed pilot guide](evaluation/kubernetes-rbac-pilot.md) for deployment inputs.

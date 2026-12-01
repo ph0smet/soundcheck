@@ -50,6 +50,7 @@ let profile_json = I.json (`O ["schema_version",number 1;"id",str profile_id;
 
 let profile_id_for_version = function
   | 1 -> profile_id | 2 -> "kubernetes-rbac-v1.34-policy-sequence-v2"
+  | 3 -> "kubernetes-rbac-v1.34-policy-sequence-v3"
   | _ -> invalid_arg "unsupported policy-sequence version"
 let profile_human_for_version = function
   | 1 -> profile_human
@@ -60,6 +61,12 @@ let profile_human_for_version = function
     Selected invariant clauses must also hold at S0 and every post-step state, including inside the change scope.\n\
     Conditional on successful visible writes and fully completed deletion with default options; no concurrent writes or controller reconciliation.\n\
     No repeated targets, aggregate targets, unsafe deletion, atomic deployment, admission, runtime effects or composed-authorizer guarantee.\n"
+  | 3 -> "Ordered same-name RBAC binding replacement ["^profile_id_for_version 3^"] (Kubernetes v1.34.0)\n\
+    One actor; 1..16 operations with exactly one adjacent delete-existing then create pair for the same binding and changed roleRef.\n\
+    Delete authorization uses the old state; create and bind/coverage authorization uses the visible gap state.\n\
+    At least one named must-allow invariant holds at S0, the gap and every later state; all access clauses hold finally.\n\
+    Preserve baseline decisions outside the frozen scope after every step, including the gap.\n\
+    Conditional on complete visible deletion and successful writes with default options; no concurrency, atomic rollout, admission, UID continuity or runtime guarantee.\n"
   | _ -> invalid_arg "unsupported policy-sequence version"
 let profile_json_for_version = function
   | 1 -> profile_json
@@ -76,6 +83,18 @@ let profile_json_for_version = function
       "No repeated targets, system:masters actor, aggregate target, roleRef mutation, no-op/metadata-only update, patch/apply, bulk deletion, unsafe deletion options, impersonation or create-on-update.";
       "No finalizers, owner references or deletion timestamps. No concurrent changes, controller reconciliation, atomic deployment, storage, garbage collection, admission, runtime effects or composed authorization-chain guarantee.";
       "Existing per-operation native-policy coverage bounds apply. Maximum 16 steps; overflow yields unknown without truncation."])])
+  | 3 -> I.json (`O ["schema_version",number 3;"id",str (profile_id_for_version 3);
+    "kubernetes_version",str "1.34.0";"max_steps",number Sequence_spec.max_steps;
+    "authorization_method",str "deterministic-native-rbac-policy-coverage";
+    "scope",str "One actor; exactly one adjacent delete-existing then create pair for the same RoleBinding or ClusterRoleBinding with changed roleRef; all other targets distinct.";
+    "assumptions",`A (List.map str [
+      "Complete strict inventories and independently trusted fixed actor/groups. Every prior operation succeeds and becomes fully visible before the next.";
+      "Ordinary named delete requires its old-state delete grant and complete removal. Create uses the gap-state create grant plus bind or full native policy coverage.";
+      "At least one named existing must-allow clause holds at S0, the gap and every post-step state; all access requirements hold finally. Outside-scope original decisions are preserved after each step.";
+      "Only the final candidate supplies the new binding. The old and new roleRefs differ. Strict references and aggregate consistency hold in every state.";
+      "All other targets are distinct. No direct roleRef update, no-op recreation, system:masters actor, aggregate target, unsafe deletion options, patch/apply or create-on-update.";
+      "No finalizers, owner references, deletion timestamps, concurrency, reconciliation, atomic rollout, UID continuity, storage or admission guarantee, runtime effects or composed authorization-chain guarantee.";
+      "Existing per-operation native-policy coverage bounds apply. Maximum 16 steps; overflow yields unknown without truncation."])])
   | _ -> invalid_arg "unsupported policy-sequence version"
 
 let object_key (v : Snapshot.object_view) = v.object_kind,v.object_namespace,v.object_name
@@ -90,13 +109,25 @@ let prepare spec ~before ~after =
   let* () = if others originals=others proposed then Ok ()
     else error "only frozen sequence targets may change; unrelated object contents must agree after map-key normalization" in
   let count = List.length keys in
+  let replacement_delete change rest = Sequence_spec.version spec=3 &&
+    match rest with
+    | next::_ -> Change_spec.operation change=Delete_existing &&
+      Change_spec.operation next=Create && target_key change=target_key next
+    | [] -> false in
   let rec derive index current states = function
     | [] -> Ok (List.rev states)
     | change::rest ->
       let key = target_key change in
       let original = List.find_opt (fun obj -> object_key obj=key) current in
-      let* target = match Change_spec.operation change,original,List.find_opt (fun obj -> object_key obj=key) proposed with
+      let final = List.find_opt (fun obj -> object_key obj=key) proposed in
+      let pair_start = replacement_delete change rest in
+      let* target = match Change_spec.operation change,original,final with
         | Delete_existing,Some old,None -> Ok old
+        | Delete_existing,Some old,Some candidate when pair_start ->
+          (match old.object_spec,candidate.object_spec with
+          | Binding_spec a,Binding_spec b when a.role_ref<>b.role_ref -> Ok old
+          | Binding_spec _,Binding_spec _ -> error ~step:index "same-name binding replacement requires a changed roleRef"
+          | _ -> error ~step:index "same-name replacement requires bindings")
         | Delete_existing,None,_ -> error ~step:index "delete-existing requires an existing target before its step"
         | Delete_existing,_,Some _ -> error ~step:index "delete-existing requires target absence from the final candidate"
         | _,_,Some obj -> Ok obj | _,_,None -> error ~step:index "candidate must contain every frozen target" in
