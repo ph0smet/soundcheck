@@ -9,19 +9,32 @@ case "$soundcheck_command" in
     [[ "$SOUNDCHECK_WRAPPER_CASE" != opam-failure ]] || exit 39
     ;;
   dune)
-    case "$*" in
+    case "$1" in
       --version)
+        [[ "$#" -eq 1 ]] || exit 99
         [[ "$SOUNDCHECK_WRAPPER_CASE" != dune-version-failure ]] || exit 37
         printf 'fixture-dune\n'
         ;;
-      'build @all')
+      build)
+        if [[ "$#" -eq 4 ]]; then
+          [[ "$2" == --root && "$3" == "$PWD" && "$4" == @all ]] || exit 99
+        else
+          [[ "$#" -eq 2 && "$2" == @all ]] || exit 99
+        fi
         IFS= read -r soundcheck_marker < marker.txt
         printf 'snapshot|%s|%s|%s\n' "$(git rev-parse HEAD)" "$soundcheck_marker" "$PWD" >> "$SOUNDCHECK_WRAPPER_LOG"
         case "$SOUNDCHECK_WRAPPER_CASE" in
           *build-failure) exit 41 ;;
         esac
         ;;
-      'test -j 1'|'test --force -j 1')
+      test)
+        if [[ "${2:-}" == --root ]]; then
+          [[ "${3:-}" == "$PWD" ]] || exit 99
+          shift 3
+        else
+          shift
+        fi
+        [[ "$*" == '-j 1' || "$*" == '--force -j 1' ]] || exit 99
         case "$SOUNDCHECK_WRAPPER_CASE" in
           *test-failure) exit 42 ;;
           clean-dirty-success) printf 'unexpected file\n' > unexpected.txt ;;

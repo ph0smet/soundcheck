@@ -45,7 +45,7 @@ printf '%s\n' \
   'fixture-conservative-deny|http|GET|/fixture-conservative-deny|-|-|anonymous|-|deny|fixture-route|fixture-service|401|conservative|both|-' \
   'fixture-unsupported|http|GET|/fixture-unsupported|-|-|anonymous|-|allow|fixture-route|fixture-service|200|unsupported|both|-' \
   > "$soundcheck_test_repo/bench/kong/conformance/probes.tsv"
-for soundcheck_matrix in auth paths mixed reducer category hosts boundaries ip termination oss-auth; do
+for soundcheck_matrix in auth paths mixed reducer category hosts sni acl acl-inverted acl-missing acl-scope boundaries ip termination oss-auth; do
   cp "$soundcheck_source_dir/kong.yaml" "$soundcheck_test_repo/bench/kong/conformance/$soundcheck_matrix.yaml"
   if [[ "$soundcheck_matrix" == ip || "$soundcheck_matrix" == termination ]]; then
     sed 's/|-$/|10.1.2.3/' "$soundcheck_test_repo/bench/kong/conformance/probes.tsv" \
@@ -125,11 +125,11 @@ for soundcheck_case in collision startup readiness timeout malformed-response ma
     expect_line "$soundcheck_log" "docker rm --force $soundcheck_first_id"
     expect_absent "$soundcheck_log" 'docker rm --force soundcheck-kong-conformance-'
     if [[ "$soundcheck_case" == success ]]; then
-      for soundcheck_id in {2..22}; do
+      for soundcheck_id in {2..32}; do
         expect_line "$soundcheck_log" "docker rm --force $(printf '%064d' "$soundcheck_id")"
       done
-      [[ "$(grep -c '^docker rm ' "$soundcheck_log")" -eq 22 ]] || \
-        fail 'success did not clean up exactly twenty-two owned containers'
+      [[ "$(grep -c '^docker rm ' "$soundcheck_log")" -eq 32 ]] || \
+        fail 'success did not clean up exactly thirty-two owned containers'
       expect_absent "$soundcheck_stderr" 'Kong container diagnostics'
     else
       [[ "$(grep -c '^docker rm ' "$soundcheck_log")" -eq 1 ]] || \
@@ -170,14 +170,16 @@ for soundcheck_case in collision startup readiness timeout malformed-response ma
       expect_contains "$soundcheck_stderr" 'Model oracle failed [traditional/routing/fixture-routing]'
       ;;
     success)
-      [[ "$(grep -c '^ok \[traditional/' "$soundcheck_stdout")" -eq 67 ]] || \
-        fail 'traditional flavor did not complete all 67 fixture probes'
-      [[ "$(grep -c '^ok \[traditional_compatible/' "$soundcheck_stdout")" -eq 67 ]] || \
-        fail 'traditional_compatible flavor did not complete all 67 fixture probes'
+      [[ "$(grep -c '^ok \[traditional/' "$soundcheck_stdout")" -eq 98 ]] || \
+        fail 'traditional flavor did not complete all 98 fixture checks'
+      [[ "$(grep -c '^ok \[traditional_compatible/' "$soundcheck_stdout")" -eq 97 ]] || \
+        fail 'traditional_compatible flavor did not complete all 97 fixture probes'
       expect_contains "$soundcheck_log" 'authenticated http GET /fixture-authenticated 127.0.0.1  0.0.0.0 fixture-key:valid x-region:us'
       expect_contains "$soundcheck_log" 'anonymous http GET /fixture-anonymous 127.0.0.1 '
       expect_contains "$soundcheck_log" 'anonymous http GET /fixture-source 127.0.0.1  10.1.2.3'
-      expect_contains "$soundcheck_stdout" 'Kong conformance checks passed (matrix: all; exact=68 conservative=44 unsupported-boundary=22)'
+      expect_contains "$soundcheck_log" 'docker run --rm --env KONG_DATABASE=off --env KONG_ROUTER_FLAVOR=traditional'
+      expect_contains "$soundcheck_stdout" 'ok [traditional/sni/invalid-config] wildcard route SNI rejected'
+      expect_contains "$soundcheck_stdout" 'Kong conformance checks passed (matrix: all; exact=98 conservative=64 unsupported-boundary=32)'
       ;;
   esac
   if [[ "$soundcheck_case" != success ]]; then
@@ -257,6 +259,76 @@ for soundcheck_case in focused-ip invalid-source source-cidr source-leading-zero
     expect_absent "$soundcheck_stdout" 'Kong conformance checks passed'
   fi
   printf '[ok] harness source/selection: %s\n' "$soundcheck_case"
+done
+# Raw transport mutation control: if curl loses --path-as-is, the authored
+# percent/dot/slash request no longer reaches the target probe unchanged.
+for soundcheck_case in raw-valid raw-no-path-as-is; do
+  soundcheck_log="$soundcheck_test_dir/$soundcheck_case.commands"
+  soundcheck_stdout="$soundcheck_test_dir/$soundcheck_case.stdout"
+  soundcheck_stderr="$soundcheck_test_dir/$soundcheck_case.stderr"
+  soundcheck_status=0
+  cp "$soundcheck_harness_source" "$soundcheck_test_repo/bench/kong/conformance/run.sh"
+  if [[ "$soundcheck_case" == raw-no-path-as-is ]]; then
+    sed 's/--path-as-is / /' "$soundcheck_harness_source" > \
+      "$soundcheck_test_repo/bench/kong/conformance/run.sh"
+  fi
+  printf '%s\n' \
+    'fixture-raw|http|GET|/fixture//a/%2e%2e//%61dmin|-|-|anonymous|-|allow|fixture-route|fixture-service|200|exact|both|-' \
+    > "$soundcheck_test_repo/bench/kong/conformance/paths-probes.tsv"
+  PATH="$soundcheck_test_bin:$PATH" \
+    SOUNDCHECK_HARNESS_TEST_CASE="$soundcheck_case" \
+    SOUNDCHECK_HARNESS_TEST_LOG="$soundcheck_log" \
+    bash "$soundcheck_test_repo/bench/kong/conformance/run.sh" paths \
+    >"$soundcheck_stdout" 2>"$soundcheck_stderr" || soundcheck_status=$?
+  if [[ "$soundcheck_case" == raw-valid ]]; then
+    [[ "$soundcheck_status" -eq 0 ]] || fail "expected raw-path transport success, got $soundcheck_status"
+    expect_contains "$soundcheck_stdout" 'Kong conformance checks passed (matrix: paths; exact=2 conservative=0 unsupported-boundary=0)'
+  else
+    [[ "$soundcheck_status" -eq 1 ]] || fail "expected raw-path mutation failure, got $soundcheck_status"
+    expect_contains "$soundcheck_stderr" 'Request failed [traditional/paths/fixture-raw]'
+  fi
+  printf '[ok] harness raw-path mutation: %s\n' "$soundcheck_case"
+done
+# The SNI matrix distinguishes a compatible-only target observation from a
+# shared-profile Unknown/Unsupported boundary. These mutants must fail for
+# the intended routing and schema reasons, not from unrelated Docker errors.
+for soundcheck_case in sni-valid sni-exact-miss sni-wildcard-miss sni-accepted sni-unrelated-rejection; do
+  soundcheck_log="$soundcheck_test_dir/$soundcheck_case.commands"
+  soundcheck_stdout="$soundcheck_test_dir/$soundcheck_case.stdout"
+  soundcheck_stderr="$soundcheck_test_dir/$soundcheck_case.stderr"
+  soundcheck_status=0
+  printf '%s\n' \
+    'fixture-sni-exact|https|GET|/fixture-sni-exact|unrelated.example|api.example.com|anonymous|-|allow|fixture-route|fixture-service|200|exact|traditional|-' \
+    'fixture-sni-wild|https|GET|/fixture-sni-wild|unrelated.example|a.example.com|anonymous|-|allow|fixture-route|fixture-service|200|unsupported|traditional_compatible|-' \
+    > "$soundcheck_test_repo/bench/kong/conformance/sni-probes.tsv"
+  PATH="$soundcheck_test_bin:$PATH" \
+    SOUNDCHECK_HARNESS_TEST_CASE="$soundcheck_case" \
+    SOUNDCHECK_HARNESS_TEST_LOG="$soundcheck_log" \
+    bash "$soundcheck_test_repo/bench/kong/conformance/run.sh" sni \
+    >"$soundcheck_stdout" 2>"$soundcheck_stderr" || soundcheck_status=$?
+  if [[ "$soundcheck_case" == sni-valid ]]; then
+    [[ "$soundcheck_status" -eq 0 ]] || fail "expected sni success, got $soundcheck_status"
+    [[ "$(grep -c '^docker create ' "$soundcheck_log")" -eq 2 ]] ||
+      fail 'sni selection did not run exactly two router containers'
+    expect_contains "$soundcheck_log" 'docker run --rm --env KONG_DATABASE=off --env KONG_ROUTER_FLAVOR=traditional'
+    expect_contains "$soundcheck_stdout" 'ok [traditional/sni/invalid-config] wildcard route SNI rejected'
+    expect_contains "$soundcheck_stdout" 'Kong conformance checks passed (matrix: sni; exact=1 conservative=0 unsupported-boundary=1)'
+  else
+    [[ "$soundcheck_status" -eq 1 ]] || fail "expected sni mutation failure, got $soundcheck_status"
+    case "$soundcheck_case" in
+      sni-exact-miss)
+        expect_contains "$soundcheck_stderr" 'MISMATCH [traditional/sni/fixture-sni-exact]'
+        expect_absent "$soundcheck_log" 'docker run ' ;;
+      sni-wildcard-miss)
+        expect_contains "$soundcheck_stderr" 'MISMATCH [traditional_compatible/sni/fixture-sni-wild]'
+        expect_absent "$soundcheck_log" 'docker run ' ;;
+      sni-accepted)
+        expect_contains "$soundcheck_stderr" 'Traditional Kong unexpectedly accepted wildcard route SNI' ;;
+      sni-unrelated-rejection)
+        expect_contains "$soundcheck_stderr" 'Traditional SNI rejection had an unexpected reason' ;;
+    esac
+  fi
+  printf '[ok] harness SNI mutation: %s\n' "$soundcheck_case"
 done
 # Transport query controls keep the normalized model path separate. Positive
 # cases require the exact query at curl; mutants test omission and model leakage.

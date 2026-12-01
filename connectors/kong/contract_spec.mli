@@ -6,6 +6,8 @@
     universal specification language. *)
 
 type source_ip_integrity = Externally_enforced
+type credential_identity = Externally_enforced_credential
+type identity = { username : string; groups : string list }
 (** Acknowledges that the deployment is responsible for ensuring Kong's derived
     client IP cannot be spoofed. Soundcheck verifies decisions over that value;
     it does not inspect trusted-proxy or real-IP deployment settings. *)
@@ -19,6 +21,13 @@ type kind =
   | Protected_prefix_with_public_exceptions of { public_path_prefixes : string list }
       (** Nonempty normalized literal prefixes strictly inside [path_prefix].
           The artifact reader rejects duplicates and sorts prefixes canonically. *)
+  | Consumer_acl_access of {
+      identities : identity list;
+      allowed_consumers : string list;
+      credential_identity : credential_identity;
+    }
+      (** Complete named Consumer/group map under the explicit external
+          credential-identity assumption. Available only in schema version 2. *)
 
 type t = {
   schema_version : int;

@@ -1,0 +1,21 @@
+_format_version: "3.0"
+_transform: true
+consumers:
+  - username: alice
+    keyauth_credentials: [{key: soundcheck-acl-alice-key}]
+    acls: [{group: readers}]
+  - username: bob
+    keyauth_credentials: [{key: soundcheck-acl-bob-key}]
+    acls: [{group: guests}]
+services:
+  - name: acl-inventory-service
+    url: http://127.0.0.1:8001/status
+    routes:
+      - name: acl-inventory
+        paths: [/inventory]
+        methods: [GET]
+        plugins:
+          - name: key-auth
+            config: {key_names: [api-key], key_in_query: false, run_on_preflight: true}
+          - name: acl
+            config: {allow: [guests]}

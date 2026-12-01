@@ -8,7 +8,7 @@ case "${0##*/}" in
     [[ "$*" == env ]]
     ;;
   dune)
-    [[ "$*" == 'build bench/kong_model_oracle.exe' ]]
+    [[ "$*" == *'bench/kong_model_oracle.exe' && "$*" == *'--root '* ]]
     ;;
   kong_model_oracle.exe)
     printf 'oracle %s\n' "$*" >> "$SOUNDCHECK_HARNESS_TEST_LOG"
@@ -29,6 +29,12 @@ case "${0##*/}" in
         ;;
       /fixture-query)
         [[ "$#" -eq 8 && "$2" == anonymous && "$8" == 10.1.2.3 ]] || exit 99
+        ;;
+      /fixture-sni-exact|/fixture-sni-wild)
+        [[ "$2" == anonymous && "$3" == https ]] || exit 99
+        ;;
+      /fixture//a/%2e%2e//%61dmin)
+        [[ "$2" == anonymous && "$3" == http ]] || exit 99
         ;;
       /fixture-routing|/fixture-anonymous|/fixture-conservative|/fixture-conservative-deny|/fixture-unsupported)
         [[ "$2" == anonymous ]] ;;
@@ -64,6 +70,7 @@ case "${0##*/}" in
         printf 'supported\tallow\tdeny\nfixture-route\tfixture-service\n' ;;
       /fixture-query)
         printf 'supported\tallow\tdeny\nfixture-route\tfixture-service\n' ;;
+      /fixture-sni-wild) printf 'unsupported\tunknown\n' ;;
       /fixture-anonymous)
         printf 'supported\tdeny\tdeny\nfixture-route\tfixture-service\n' ;;
       *) printf 'supported\tallow\tallow\nfixture-route\tfixture-service\n' ;;
@@ -86,6 +93,17 @@ case "${0##*/}" in
           exit 125
         fi
         printf '%064d\n' "$(grep -c '^docker create ' "$SOUNDCHECK_HARNESS_TEST_LOG")"
+        ;;
+      run)
+        [[ "$*" == *KONG_ROUTER_FLAVOR=traditional* &&
+           "$*" == *'/sni.yaml:/kong/declarative/kong.yml:ro'* ]] || exit 99
+        case "$SOUNDCHECK_HARNESS_TEST_CASE" in
+          sni-accepted) exit 0 ;;
+          sni-unrelated-rejection) echo 'Docker failed to start' >&2; exit 1 ;;
+          *)
+            printf "in 'snis': invalid value: *.example.com; invalid value: api.*\n" >&2
+            exit 1 ;;
+        esac
         ;;
       start)
         if [[ "$SOUNDCHECK_HARNESS_TEST_CASE" == startup ]]; then
@@ -113,6 +131,9 @@ case "${0##*/}" in
     if [[ "$*" != *'--connect-timeout 2'* || "$*" != *'--max-time 10'* ]]; then
       echo 'Mock probe expected bounded connection and request timeouts' >&2
       exit 99
+    fi
+    if [[ "$SOUNDCHECK_HARNESS_TEST_CASE" == raw-* ]]; then
+      [[ "$*" == *--path-as-is* && "$*" == */fixture//a/%2e%2e//%61dmin ]] || exit 99
     fi
     if [[ "$*" == */fixture-source ]]; then
       [[ "$*" == *'--header X-Soundcheck-Client-IP: 10.1.2.3'* ]] || {
@@ -145,6 +166,14 @@ case "${0##*/}" in
         ;;
       mismatch)
         printf 'HTTP/1.1 404 Not Found\r\n\r\n'
+        ;;
+      sni-exact-miss|sni-wildcard-miss)
+        if [[ ( "$SOUNDCHECK_HARNESS_TEST_CASE" == sni-exact-miss && "$*" == */fixture-sni-exact ) ||
+              ( "$SOUNDCHECK_HARNESS_TEST_CASE" == sni-wildcard-miss && "$*" == */fixture-sni-wild ) ]]; then
+          printf 'HTTP/1.1 404 Not Found\r\n\r\n'
+        else
+          printf 'HTTP/1.1 200 OK\r\nKong-Route-Name: fixture-route\r\nKong-Service-Name: fixture-service\r\nX-Kong-Upstream-Latency: 1\r\n\r\n'
+        fi
         ;;
       matching-wrong)
         printf 'HTTP/1.1 200 OK\r\nKong-Route-Name: wrong-route\r\nKong-Service-Name: fixture-service\r\nX-Kong-Upstream-Latency: 1\r\n\r\n'

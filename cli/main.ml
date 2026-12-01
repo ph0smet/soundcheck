@@ -48,6 +48,7 @@ let usage () =
      usage: soundcheck rbac sequence BEFORE.json AFTER.json --contract SEQUENCE.json [--format human|json|github] [--evidence-dir NEW_DIRECTORY]\n\
     \  Verify versioned static RBAC access requirements, or verify a repair and preserve other decisions.\n\
      usage: soundcheck profile kong|kubernetes-rbac|kubernetes-rbac-policy-change[-v2]|kubernetes-rbac-policy-sequence[-v2|-v3] [--format human|json]\n\
+    \  Kong accepts --profile-version 11|12 (default 11).\n\
     \  RBAC also accepts --contract-version 1|2|3|4|5|6|7|8|9|10 (default 1).\n\
     \  Print the versioned connector assurance profile and exit.\n\
      \n\
@@ -273,7 +274,13 @@ let run_verify file rest =
             | Error reason -> Error reason
             | Ok provenance ->
               let profile : Evidence.profile =
-                { id = Assurance.profile.id; json = Assurance.profile_json () }
+                let acl =
+                  match contract_spec with
+                  | Some { Contract_spec.kind = Contract_spec.Consumer_acl_access _; _ } -> true
+                  | _ -> false
+                in
+                { id = (Assurance.selected_profile ~acl).id;
+                  json = Assurance.profile_json ~acl () }
               in
               match Evidence.create ~config ~profile ~provenance ~report ~trace with
               | Error reason -> Error reason
@@ -422,7 +429,8 @@ let run_compare before_file after_file rest =
 
 let run_profile connector rest =
   let rec options format version = function
-    | [] -> Option.value ~default:Human format,Option.value ~default:1 version
+    | [] -> Option.value ~default:Human format,
+            Option.value ~default:(if connector = "kong" then 11 else 1) version
     | "--format" :: ("human"|"json" as value) :: rest when format = None ->
       options (Some (if value = "human" then Human else Json)) version rest
     | "--format" :: other :: _ when format = None ->
@@ -431,6 +439,9 @@ let run_profile connector rest =
       prerr_endline "--format requires human or json"; exit 2
     | "--contract-version" :: ("1"|"2"|"3"|"4"|"5"|"6"|"7"|"8"|"9"|"10" as value) :: rest
         when connector = "kubernetes-rbac" && version = None ->
+      options format (Some (int_of_string value)) rest
+    | "--profile-version" :: ("11"|"12" as value) :: rest
+        when connector = "kong" && version = None ->
       options format (Some (int_of_string value)) rest
     | _ -> usage () in
   let format,version = options None None rest in
@@ -454,8 +465,9 @@ let run_profile connector rest =
     | "kubernetes-rbac-policy-sequence",Json -> Soundcheck_kubernetes_rbac.Policy_sequence.profile_json
     | "kubernetes-rbac",Human -> Soundcheck_kubernetes_rbac.Assurance.profile_human ~version ()
     | "kubernetes-rbac",Json -> Soundcheck_kubernetes_rbac.Assurance.profile_json ~version ()
-    | _,Human -> Assurance.profile_human ()
-    | _,Json -> Assurance.profile_json ()
+    | "kong",Human -> Assurance.profile_human ~acl:(version = 12) ()
+    | "kong",Json -> Assurance.profile_json ~acl:(version = 12) ()
+    | _ -> usage ()
   in
   print_endline rendered
 

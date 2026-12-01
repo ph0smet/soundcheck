@@ -6,8 +6,9 @@ HTTP-status expectations. It runs both supported router flavors:
 `traditional` and `traditional_compatible`. Soundcheck's concrete IR evaluator
 supplies possible identities and may/must allowance bounds, not target truth.
 
-The default matrix contains **346 observations: 216 exact, 60 conservative,
-and 70 unsupported-boundary checks**. These classes are deliberately separate:
+The default matrix contains **406 decision observations: 269 exact, 60
+conservative, and 77 unsupported-boundary checks**, plus one traditional
+wildcard-SNI config-validation rejection. These classes are deliberately separate:
 
 - **Exact:** one modeled identity; may and must both equal the target decision.
 - **Conservative:** the actual identity belongs to the modeled candidates and
@@ -25,11 +26,13 @@ or every feature in the assurance profile.
 | --- | --- | ---: | ---: | ---: |
 | routing | Original routing/SNI expectations plus regex boundary probes | 0 | 0 | 54 |
 | auth | Credentials, effective plugin configuration and HTTP subsystem selection | 60 | 6 | 0 |
-| paths | Literal paths, accepted regexes, path priority | 14 | 10 | 0 |
+| paths | Literal paths, accepted regexes, path priority, raw-path normalization | 32 | 10 | 0 |
 | mixed | Methods, hosts, headers, protocols, SNI, disabled services, service-less routes | 46 | 8 | 0 |
 | reducer | Request-global traditional route reduction | 0 | 4 | 0 |
 | category | Cross-flavor category precedence | 2 | 4 | 0 |
 | hosts | Effective ports and empty wildcard matches | 0 | 6 | 0 |
+| sni | Traditional exact SNI and compatible-only wildcard boundary | 3 | 0 | 7 |
+| acl (four fixtures) | Named Consumer/ACL decisions, membership inversion, ACL removal, plugin precedence | 32 | 0 | 0 |
 | boundaries | Unicode, final LF, top-level alternation | 0 | 0 | 16 |
 | ip | IPv4 restrictions, boundaries, effective plugin scopes | 48 | 0 | 0 |
 | termination | Header/query triggers, scopes, earlier authentication/IP denial | 10 | 22 | 0 |
@@ -49,12 +52,12 @@ bash scripts/check.sh conformance
 ```
 
 For focused edit loops, `bash bench/kong/conformance/run.sh` accepts `routing`,
-`auth`, `supported` (paths, mixed, reducer, category, hosts), or `boundaries`.
+`auth`, `supported` (paths, mixed, reducer, category, hosts, sni, acl baseline),
+`paths`, `sni`, `acl`, or `boundaries`.
 The additional selectors `ip`, `termination`, and `oss-auth` run their individual
 matrices; `plugins` runs `auth` plus these three new matrices.
-Each selection still runs both flavors. The default `all` and CI run all eight
-original matrices plus the three plugin matrices; focused runs do not replace
-the complete conformance gate.
+Each selection still runs both flavors. The default `all` and CI run all sixteen
+matrices; focused runs do not replace the complete conformance gate.
 
 Prerequisites are the existing opam environment with Dune and the `yaml`
 dependency, Z3, curl, and a running Docker daemon. The wrapper does not install
@@ -64,7 +67,7 @@ at a time on a host: it uses fixed container names and localhost ports 18000,
 collision; startup fails and their owner must resolve the conflict.
 
 The Kong image is pinned by version and multi-platform digest. Each flavor uses
-eleven sequential containers; at most one harness container runs at a time.
+sixteen sequential containers; at most one harness container runs at a time.
 The hosts matrix explicitly pins `port_maps=80:8000,443:8443` so compatible
 routing's advertised destination port does not depend on Docker's published
 port. That destination-port dimension is intentionally absent from the model.
@@ -101,8 +104,57 @@ The additional HTTP cases use the existing `auth` and `mixed` matrices:
   Host normalization and combinations with ports/wildcards are not sampled.
 
 These expectations come from the pinned routing, plugin iterator and request
-handler sources below. They add finite observations, without changing lowering,
-the assurance profile or any public result schema.
+handler sources below. The KONG-1 wildcard-SNI investigation corrected the
+shared v11 profile to fail closed: traditional rejects wildcard route SNIs at
+config load, while compatible accepts them. Compatible wildcard probes remain
+`unsupported` whole-config checks; they establish no shared modeled agreement.
+This correction changes no frozen contract or public result schema.
+
+## Raw request paths and SNI edge boundary
+
+The `paths` matrix retains authored raw percent, dot-segment and slash bytes
+through curl's `--path-as-is`. The internal oracle now normalizes each transport
+path before presenting it to the post-normalization IR request domain. Target
+route/decision/status tuples were fixed separately from that model normalizer
+using the pinned URI and router sources. Nine raw requests per router include
+nonreserved percent decoding, decoded and literal dot removal, slash collapse,
+a combined case, preserved reserved slash, literal slash, traversal away from
+a matching prefix and one-pass percent decoding. The encoded-slash and
+literal-slash routes are distinct. A wrong normalizer can therefore fail the
+exact target tuple even if it agrees with its own reader.
+
+The `sni` matrix uses a traditional exact-only configuration and a separate
+compatible configuration with leading/trailing wildcard route SNIs. Traditional
+Kong's route schema rejects the compatible fixture before serving a request;
+the harness separately requires `kong config parse` to fail with the specific
+`snis` validation errors. A generic Docker/startup failure cannot satisfy that
+check. Three accepted traditional exact-SNI/HTTP-bypass observations are exact.
+Seven compatible wildcard observations check fixed target tuples and the
+shared verifier's `Unknown`/`Unsupported` boundary; none count as conservative
+or exact model agreement. Existing `mixed` probes still test exact SNI on both
+flavors. This does not establish TLS certificate identity or a compatible-only
+Soundcheck proof profile.
+
+## Named Consumer/ACL slice
+
+The `acl` selector runs four accepted fixtures in each flavor. `acl.yaml` uses
+two synthetic Consumers, complete groups and distinct header keys. The pinned
+Key Auth handler sets the Consumer before the lower-priority ACL handler checks
+its groups. Source-fixed expectations are Alice/readers 200, Bob/guests 403,
+and missing or invalid keys 401. `acl-inverted.yaml` switches the allow group
+to guests; `acl-missing.yaml` removes ACL, exposing Bob's access. These are
+membership and plugin-presence mutation controls. `acl-scope.yaml` uses global,
+service and route Key Auth/ACL instances with distinct key header names and
+opposite allow groups. It checks that the most specific effective instances
+win; a key sent under a shadowed instance receives 401.
+
+The model oracle assigns `consumer:alice` or `consumer:bob` from the authored
+valid synthetic key, independent of Kong's response. It evaluates the
+complete Consumer/group guard only after the bounded ACL fragment check.
+The frozen schema-2 `consumer-acl-access` contract adds a separate comparison
+with the externally confirmed complete identity map. This matrix does not
+validate a credential store, secret lifecycle or an external identity provider.
+See the [KONG-2 scope and acceptance record](../../../docs/plans/2026-12-kong-consumer-acl.md).
 
 Rows are pipe-delimited despite the historical `.tsv` filename:
 
@@ -139,7 +191,8 @@ only the original normalized path to the model. Query state remains unmodeled;
 query-trigger probes establish the conservative bound on observed allow/deny,
 not exact symbolic query semantics.
 
-The principal is explicitly `anonymous` or `authenticated`. Missing/invalid
+The principal is explicitly `anonymous`, `authenticated`, or `consumer:NAME`
+for the bounded ACL fixtures. Missing/invalid
 keys, including keys sent under the wrong effective plugin's header name, are
 anonymous; a valid key at the effective plugin is authenticated. An anonymous
 Consumer fallback does not authenticate failed credentials. These labels come
@@ -148,7 +201,8 @@ HTTP response. All credentials and identities in the auth fixtures are public
 synthetic data. The standalone Basic Auth and JWT fixtures do not combine
 providers; the fixed HS256 JWT has no expiry/not-before claim requirement.
 This tests several credential outcomes' abstraction; Soundcheck does not verify
-credential stores, expiry, identity-provider availability, or Consumer policy.
+credential stores, expiry, or identity-provider availability. Consumer policy
+is modeled only under the separate schema-2 complete-map assumption.
 Both providers include malformed and well-formed incorrect credentials. The
 wrong Basic password retains the existing fixture username. The bad JWT keeps
 the valid token's header and claims but uses an HS256 signature made with a
@@ -174,7 +228,7 @@ The internal oracle protocol reports bounds and candidate identities or
 incomplete match includes a no-route candidate unless another complete match
 guarantees selection. It delegates selection and allowance to the shared IR.
 
-The 49 Docker-free harness checks include wrong model-only, target-only, mutually
+The Docker-free harness checks include wrong model-only, target-only, mutually
 agreeing and HTTP-status observations; oracle errors; malformed/duplicate
 candidates; missing probes; improper class substitution; identity escape; and
 both may/must bound escapes. Source controls also reject malformed/missing
@@ -184,9 +238,13 @@ trusted real-IP header. A focused selector must run both and only the selected
 matrix's router instances. Fourteen additional query controls test literal/empty
 and multiple values, malformed syntax, query in the wrong matrix, omitted query
 transport and accidental query leakage into the modeled path. Separately,
-22 Docker-free oracle checks cover
-address parsing and propagation. These test protocol/model enforcement, not
-independent Kong semantics.
+28 Docker-free oracle checks cover address parsing, propagation and raw-path
+normalization. Feature-specific mutants remove curl's raw-path transport,
+suppress the compatible wildcard target match, falsely accept a traditional
+wildcard config or substitute an unrelated validation failure. The
+normalization regression also checks model route selection with skipped
+percent, dot and slash stages and incorrectly decoded reserved slash. These
+test protocol/model enforcement, not independent Kong semantics.
 
 ## Source basis
 
@@ -201,6 +259,19 @@ Kong is pinned to 3.9.3, source commit
   their configured literal host lookup preserves case.
   Traditional plain-host final lookup uses raw/no-port forms, not its earlier
   synthesized port; compatible can use the effective destination port.
+- [URI normalization](https://github.com/Kong/kong/blob/a643428bc4d5397152164a63bcc0f8bc65fce69d/kong/tools/uri.lua),
+  [router utilities](https://github.com/Kong/kong/blob/a643428bc4d5397152164a63bcc0f8bc65fce69d/kong/router/utils.lua),
+  and [compatible entrypoint](https://github.com/Kong/kong/blob/a643428bc4d5397152164a63bcc0f8bc65fce69d/kong/router/atc.lua):
+  both flavors strip query arguments, decode unreserved percent triplets,
+  preserve reserved escapes, remove dot segments and merge repeated slashes
+  before routing. The authored raw-path table and pinned run evidence are in
+  the [KONG-1 acceptance record](../../../docs/plans/2026-12-kong-conformance-depth.md).
+- [Route schema](https://github.com/Kong/kong/blob/a643428bc4d5397152164a63bcc0f8bc65fce69d/kong/db/schema/entities/routes.lua),
+  [SNI validators](https://github.com/Kong/kong/blob/a643428bc4d5397152164a63bcc0f8bc65fce69d/kong/db/schema/typedefs.lua),
+  and [compatible SNI transform](https://github.com/Kong/kong/blob/a643428bc4d5397152164a63bcc0f8bc65fce69d/kong/router/transform.lua):
+  traditional rejects route wildcard SNI; compatible permits one edge wildcard
+  and converts it to prefix/suffix matching. The shared verifier rejects both
+  rather than inferring compatible-only correctness.
 - [Compatible request fields](https://github.com/Kong/kong/blob/a643428bc4d5397152164a63bcc0f8bc65fce69d/kong/router/fields.lua)
   and [request handling](https://github.com/Kong/kong/blob/a643428bc4d5397152164a63bcc0f8bc65fce69d/kong/runloop/handler.lua):
   explicit Host ports, advertised destination-port mapping, and omission of
@@ -208,6 +279,11 @@ Kong is pinned to 3.9.3, source commit
 - [Key-auth](https://github.com/Kong/kong/blob/a643428bc4d5397152164a63bcc0f8bc65fce69d/kong/plugins/key-auth/handler.lua)
   and its [defaults](https://github.com/Kong/kong/blob/a643428bc4d5397152164a63bcc0f8bc65fce69d/kong/plugins/key-auth/schema.lua):
   key names, invalid/missing keys, explicit anonymous fallback and OPTIONS bypass.
+- [ACL handler](https://github.com/Kong/kong/blob/a643428bc4d5397152164a63bcc0f8bc65fce69d/kong/plugins/acl/handler.lua),
+  [group lookup](https://github.com/Kong/kong/blob/a643428bc4d5397152164a63bcc0f8bc65fce69d/kong/plugins/acl/groups.lua),
+  and [schema](https://github.com/Kong/kong/blob/a643428bc4d5397152164a63bcc0f8bc65fce69d/kong/plugins/acl/schema.lua):
+  Consumer membership allow, missing-Consumer 401, nonmember 403, and the
+  supported allow-only config boundary.
 - [Plugin lookup](https://github.com/Kong/kong/blob/a643428bc4d5397152164a63bcc0f8bc65fce69d/kong/runloop/plugins_iterator.lua)
   and [request termination](https://github.com/Kong/kong/blob/a643428bc4d5397152164a63bcc0f8bc65fce69d/kong/plugins/request-termination/handler.lua):
   route/service/global precedence, disabled-plugin fallthrough and key-auth

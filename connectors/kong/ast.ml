@@ -27,6 +27,17 @@ type plugin = {
   run_on_preflight : bool;
       (* Key Auth/JWT default this to true. When false, OPTIONS requests bypass
          that plugin's authentication check. *)
+  always_use_authenticated_groups : bool;
+      (* ACL may override Consumer record groups with groups injected by another
+         authentication source. The bounded Consumer/ACL slice rejects that
+         switch instead of silently reading the Consumer map. *)
+  key_names : string list;
+  key_in_header : bool;
+  key_in_query : bool;
+  key_in_body : bool;
+      (* Key Auth credential inputs. The bounded ACL flow requires one header
+         source and excludes query/body credentials so the valid-key assumption
+         has an actual modeled transport path. *)
 }
 
 type route = {
@@ -79,6 +90,15 @@ type top_level_route = {
   unsupported_reference : bool;
 }
 
+type consumer = {
+  username : string;
+  groups : string list;
+  keyauth_credential_count : int;
+}
+(** Consumer/group identities for the bounded Key Auth + ACL slice. Credential
+    secrets are validated for presence/uniqueness during parsing but never
+    retained in this AST or emitted in reports. *)
+
 type config = {
   services       : service list;
   global_plugins : plugin list;
@@ -91,4 +111,8 @@ type config = {
       (* Routes authored at the document root. String service references are
          also inserted into the matching service's [routes]; a missing service
          becomes a denying route, while non-string references are unsupported. *)
+  consumers : consumer list;
+  consumer_boundary : string option;
+      (* A present value makes an active ACL snapshot unsupported. Legacy
+         non-ACL configs do not parse Consumer identity fields. *)
 }

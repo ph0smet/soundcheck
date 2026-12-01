@@ -118,6 +118,28 @@
  (libraries soundcheck_core soundcheck_kong))
 
 (test
+ (name consumer_acl_t)
+ (libraries soundcheck_core soundcheck_kong str)
+ (deps fixtures/consumer_acl/contract.yaml
+       ../bench/kong/conformance/acl.yaml
+       ../bench/kong/conformance/acl-inverted.yaml
+       ../bench/kong/conformance/acl-missing.yaml))
+
+(rule
+ (alias runtest)
+ (deps kong_consumer_acl_adapters_t.sh
+       fixtures/consumer_acl/contract.yaml
+       ../bench/kong/conformance/acl.yaml
+       ../bench/kong/conformance/acl-inverted.yaml
+       ../bench/kong/conformance/acl-missing.yaml)
+ (action
+  (run bash %{dep:kong_consumer_acl_adapters_t.sh} %{exe:../cli/main.exe}
+       %{dep:fixtures/consumer_acl/contract.yaml}
+       %{dep:../bench/kong/conformance/acl.yaml}
+       %{dep:../bench/kong/conformance/acl-inverted.yaml}
+       %{dep:../bench/kong/conformance/acl-missing.yaml})))
+
+(test
  (name public_exceptions_t)
  (libraries soundcheck_core soundcheck_kong))
 
@@ -294,6 +316,9 @@
   ../bench/kong/conformance/category-probes.tsv
   ../bench/kong/conformance/hosts.yaml
   ../bench/kong/conformance/hosts-probes.tsv
+  ../bench/kong/conformance/sni.yaml
+  ../bench/kong/conformance/sni-traditional.yaml
+  ../bench/kong/conformance/sni-probes.tsv
   ../bench/kong/conformance/boundaries.yaml
   ../bench/kong/conformance/boundaries-probes.tsv
   ../bench/kong/conformance/ip.yaml
@@ -313,13 +338,15 @@
  (alias runtest)
  (deps
   kong_model_oracle_t.sh
-  ../bench/kong/conformance/ip.yaml)
+  ../bench/kong/conformance/ip.yaml
+  ../bench/kong/conformance/paths.yaml)
  (action
   (run
    bash
    %{dep:kong_model_oracle_t.sh}
    %{exe:../bench/kong_model_oracle.exe}
-   %{dep:../bench/kong/conformance/ip.yaml})))
+   %{dep:../bench/kong/conformance/ip.yaml}
+   %{dep:../bench/kong/conformance/paths.yaml})))
 
 (executable
  (name semantic_acceptance_t)

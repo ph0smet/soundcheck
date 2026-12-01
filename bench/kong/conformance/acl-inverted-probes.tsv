@@ -1,0 +1,3 @@
+# name|scheme|method|path|host|sni|principal|headers|decision|route|service|status|model-class|flavors|source-ip
+acl-inverted-alice|http|GET|/inventory|-|-|consumer:alice|api-key:soundcheck-acl-alice-key|deny|acl-inventory|acl-inventory-service|403|exact|both|-
+acl-inverted-bob|http|GET|/inventory|-|-|consumer:bob|api-key:soundcheck-acl-bob-key|allow|acl-inventory|acl-inventory-service|200|exact|both|-

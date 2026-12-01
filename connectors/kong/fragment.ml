@@ -65,10 +65,33 @@ let reason (fs : finding list) : string =
     (List.length fs)
     (String.concat "; " (List.map describe fs))
 
-let check (cfg : Ast.config) : (unit, string) result =
+let wildcard_sni (cfg : Ast.config) =
+  let in_route service (route : Ast.route) =
+    List.find_map
+      (fun sni ->
+        if String.contains sni '*' then Some (service, route.name, sni)
+        else None)
+      route.snis
+  in
+  match
+    List.find_map
+      (fun (service : Ast.service) ->
+        List.find_map (in_route service.name) service.routes)
+      cfg.services
+  with
+  | Some _ as found -> found
+  | None ->
+    cfg.top_level_routes
+    |> List.filter (fun (top : Ast.top_level_route) ->
+           top.service = None && not top.unsupported_reference)
+    |> List.find_map (fun (top : Ast.top_level_route) ->
+           in_route "<no-service>" top.route)
+
+let check ?(allow_acl = false) (cfg : Ast.config) : (unit, string) result =
   match List.find_opt
       (fun (plugin : Ast.plugin) ->
-        Plugin_support.active_http plugin && not (Plugin_support.known plugin.name))
+        Plugin_support.active_http plugin
+        && not (Plugin_support.known plugin.name || (allow_acl && plugin.name = "acl")))
       (Plugin_support.all cfg) with
   | Some plugin ->
     Error (Printf.sprintf
@@ -106,4 +129,11 @@ let check (cfg : Ast.config) : (unit, string) result =
            "unsupported fragment: root-level plugin %S uses a consumer scope or non-string route/service reference"
            scoped.plugin.name)
      | None ->
-       (match findings cfg with [] -> Ok () | fs -> Error (reason fs)))
+    (match wildcard_sni cfg with
+     | Some (service, route, sni) ->
+       Error
+         (Printf.sprintf
+            "unsupported fragment: route %S (service %S) wildcard SNI %S is not valid in Kong 3.9.3 traditional routing; the shared traditional/traditional_compatible profile cannot verify it"
+            route service sni)
+     | None ->
+       (match findings cfg with [] -> Ok () | fs -> Error (reason fs))))

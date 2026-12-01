@@ -1,4 +1,6 @@
 type source_ip_integrity = Externally_enforced
+type credential_identity = Externally_enforced_credential
+type identity = { username : string; groups : string list }
 
 type kind =
   | Authenticated_access
@@ -7,6 +9,11 @@ type kind =
       source_ip_integrity : source_ip_integrity;
     }
   | Protected_prefix_with_public_exceptions of { public_path_prefixes : string list }
+  | Consumer_acl_access of {
+      identities : identity list;
+      allowed_consumers : string list;
+      credential_identity : credential_identity;
+    }
 
 type t = {
   schema_version : int;
@@ -20,6 +27,7 @@ let kind_name = function
   | Authenticated_access -> "authenticated-access"
   | Network_restricted_access _ -> "network-restricted-access"
   | Protected_prefix_with_public_exceptions _ -> "protected-prefix-with-public-exceptions"
+  | Consumer_acl_access _ -> "consumer-acl-access"
 
 let allowed_fields where allowed fields =
   match List.find_opt (fun (name, _) -> not (List.mem name allowed)) fields with
@@ -108,6 +116,117 @@ let parse_public_path_prefixes ~path_prefix scope =
        | Ok () -> Ok (List.sort String.compare prefixes))
   | Some _ -> Error "contract.scope.public_path_prefixes must be a list"
 
+let ( let* ) = Result.bind
+
+let nonempty_name where = function
+  | `String value when value <> "" && String.trim value = value -> Ok value
+  | _ -> Error (where ^ " must be a nonempty, trimmed string")
+
+let string_set ~nonempty where = function
+  | `A values ->
+    let rec names = function
+      | [] -> Ok []
+      | value :: rest ->
+        let* name = nonempty_name where value in
+        let* rest = names rest in
+        Ok (name :: rest)
+    in
+    let* names = names values in
+    if nonempty && names = [] then Error (where ^ " must be nonempty")
+    else if List.length names <> List.length (List.sort_uniq String.compare names) then
+      Error (where ^ " has duplicate names")
+    else Ok (List.sort String.compare names)
+  | _ -> Error (where ^ " must be an array of names")
+
+let parse_identities fields =
+  match List.assoc_opt "identities" fields with
+  | Some (`O identities) ->
+    let* () =
+      allowed_fields "contract.identities" [ "complete"; "consumers" ] identities
+    in
+    let* () =
+      match List.assoc_opt "complete" identities with
+      | Some (`Bool true) -> Ok ()
+      | _ -> Error "contract.identities.complete must be true"
+    in
+    (match List.assoc_opt "consumers" identities with
+     | Some (`A (_ :: _ as values)) ->
+       let rec parse = function
+         | [] -> Ok []
+         | value :: rest ->
+           let* identity =
+             match value with
+             | `O fields ->
+               let* () =
+                 allowed_fields "contract.identities.consumers[]"
+                   [ "username"; "groups" ] fields
+               in
+               let* username =
+                 match List.assoc_opt "username" fields with
+                 | Some value -> nonempty_name "contract.identities.consumers[].username" value
+                 | None -> Error "contract.identities.consumers[].username is required"
+               in
+               let* groups =
+                 match List.assoc_opt "groups" fields with
+                 | Some value -> string_set ~nonempty:false "contract.identities.consumers[].groups" value
+                 | None -> Error "contract.identities.consumers[].groups is required"
+               in
+               Ok { username; groups }
+             | _ -> Error "contract.identities.consumers[] must be an object"
+           in
+           let* rest = parse rest in
+           Ok (identity :: rest)
+       in
+       let* parsed = parse values in
+       let sorted = List.sort (fun a b -> String.compare a.username b.username) parsed in
+       if List.length sorted <>
+          List.length (List.sort_uniq (fun a b -> String.compare a.username b.username) sorted)
+       then Error "contract.identities.consumers has duplicate usernames"
+       else Ok sorted
+     | _ -> Error "contract.identities.consumers must be a nonempty array")
+  | _ -> Error "contract.identities is required as an object"
+
+let parse_acl_unique_value fields =
+  let* () =
+    allowed_fields "contract"
+      [ "schema_version"; "kind"; "scope"; "identities";
+        "allowed_consumers"; "assumptions" ] fields
+  in
+  let* kind = required_string "contract" "kind" fields in
+  if kind <> "consumer-acl-access" then
+    Error "unsupported contract schema_version 2 (expected 1 for this kind)"
+  else
+    let* (_, path_prefix, method_, host) =
+      parse_scope fields [ "path_prefix"; "method"; "host" ]
+    in
+    let* identities = parse_identities fields in
+    let* allowed_consumers =
+      match List.assoc_opt "allowed_consumers" fields with
+      | Some value -> string_set ~nonempty:true "contract.allowed_consumers" value
+      | None -> Error "contract.allowed_consumers is required"
+    in
+    let* () =
+      match List.find_opt
+              (fun name ->
+                not (List.exists (fun identity -> identity.username = name) identities))
+              allowed_consumers with
+      | Some name -> Error (Printf.sprintf "allowed Consumer %S is absent from the complete identity map" name)
+      | None -> Ok ()
+    in
+    let* credential_identity =
+      match List.assoc_opt "assumptions" fields with
+      | Some (`O assumptions) ->
+        let* () =
+          allowed_fields "contract.assumptions" [ "credential_identity" ] assumptions
+        in
+        (match List.assoc_opt "credential_identity" assumptions with
+         | Some (`String "externally-enforced") -> Ok Externally_enforced_credential
+         | _ -> Error "contract.assumptions.credential_identity must be externally-enforced")
+      | _ -> Error "contract.assumptions is required as an object"
+    in
+    Ok { schema_version = 2; path_prefix; method_; host;
+         kind = Consumer_acl_access { identities; allowed_consumers; credential_identity } }
+
 let parse_unique_value = function
   | `O fields ->
     (match
@@ -179,7 +298,11 @@ let parse_unique_value = function
 let parse_value value =
   match Parse.check_unique_fields "contract" value with
   | Error _ as error -> error
-  | Ok () -> parse_unique_value value
+  | Ok () ->
+    (match value with
+     | `O fields when List.assoc_opt "schema_version" fields = Some (`Float 2.0) ->
+       parse_acl_unique_value fields
+     | _ -> parse_unique_value value)
 
 let parse_string source =
   match Parse.yaml_value ~where:"contract" source with
@@ -212,6 +335,13 @@ let to_property spec =
         method_ = spec.method_;
         host = spec.host;
         public_path_prefixes }
+  | Consumer_acl_access { identities; allowed_consumers; _ } ->
+    Verify.Consumer_acl_access
+      { path_prefix = spec.path_prefix;
+        method_ = spec.method_;
+        host = spec.host;
+        identities = List.map (fun identity -> identity.username, identity.groups) identities;
+        allowed_consumers }
 
 let scope_condition spec =
   Soundcheck_core.Ir.And
@@ -265,6 +395,19 @@ let canonical_json spec =
       "{\"schema_version\":%d,\"kind\":%s,\"scope\":{%s,\"public_path_prefixes\":[%s]}}"
       spec.schema_version (json_string (kind_name spec.kind)) scope_fields
       (public_path_prefixes |> List.sort String.compare |> List.map json_string |> String.concat ",")
+  | Consumer_acl_access { identities; allowed_consumers; credential_identity = Externally_enforced_credential } ->
+    let identities_json =
+      identities
+      |> List.map (fun identity ->
+           Printf.sprintf "{\"username\":%s,\"groups\":[%s]}"
+             (json_string identity.username)
+             (identity.groups |> List.map json_string |> String.concat ","))
+      |> String.concat ","
+    in
+    Printf.sprintf
+      "{\"schema_version\":2,\"kind\":\"consumer-acl-access\",\"scope\":{%s},\"identities\":{\"complete\":true,\"consumers\":[%s]},\"allowed_consumers\":[%s],\"assumptions\":{\"credential_identity\":\"externally-enforced\"}}"
+      scope_fields identities_json
+      (allowed_consumers |> List.map json_string |> String.concat ",")
 
 let report_identity spec : Soundcheck_core.Report.frozen_spec =
   { schema_version = spec.schema_version;

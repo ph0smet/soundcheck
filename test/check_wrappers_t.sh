@@ -138,15 +138,15 @@ for soundcheck_case in default fast full conformance; do
   case "$soundcheck_case" in
     default|fast)
       expect_count 'docker|' 0
-      expect_count 'dune|build @all|' 1
-      expect_count 'dune|test -j 1|' 1
-      expect_count 'dune|test --force -j 1|' 0
+      expect_count "dune|build --root $soundcheck_fixture_repo @all|" 1
+      expect_count "dune|test --root $soundcheck_fixture_repo -j 1|" 1
+      expect_count "dune|test --root $soundcheck_fixture_repo --force -j 1|" 0
       expect_count 'run.sh|' 0
       expect_contains "$soundcheck_stdout" 'Soundcheck fast checks passed.' ;;
     full)
       expect_count 'docker|info|' 1
-      expect_count 'dune|build @all|' 1
-      expect_count 'dune|test --force -j 1|' 1
+      expect_count "dune|build --root $soundcheck_fixture_repo @all|" 1
+      expect_count "dune|test --root $soundcheck_fixture_repo --force -j 1|" 1
       expect_count 'run.sh||' 1
       expect_contains "$soundcheck_stdout" 'Soundcheck full checks passed.' ;;
     conformance)
@@ -182,12 +182,12 @@ for soundcheck_case in fast-build-failure fast-test-failure full-build-failure f
   case "$soundcheck_case" in
     *build-failure)
       expect_exit 41
-      expect_count 'dune|build @all|' 1
+      expect_count "dune|build --root $soundcheck_fixture_repo @all|" 1
       expect_count 'dune|test ' 0
       expect_count 'run.sh|' 0 ;;
     *test-failure)
       expect_exit 42
-      expect_count 'dune|build @all|' 1
+      expect_count "dune|build --root $soundcheck_fixture_repo @all|" 1
       expect_count 'dune|test ' 1
       expect_count 'run.sh|' 0 ;;
     *conformance-failure)

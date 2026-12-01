@@ -54,12 +54,12 @@ fi
 
 case "$soundcheck_mode" in
   fast)
-    dune build @all
-    dune test -j 1
+    dune build --root "$soundcheck_repo_root" @all
+    dune test --root "$soundcheck_repo_root" -j 1
     ;;
   full)
-    dune build @all
-    dune test --force -j 1
+    dune build --root "$soundcheck_repo_root" @all
+    dune test --root "$soundcheck_repo_root" --force -j 1
     bash bench/kong/conformance/run.sh
     ;;
   conformance)
