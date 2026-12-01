@@ -6,8 +6,8 @@ compiled `kong-traditional-http-v11` profile to a semantic rule, immutable Kong
 regressions, available target samples and remaining gaps. It is internal,
 experimental test infrastructure, not a public verifier result schema.
 
-The current inventory has **42 entries: 15 source-only, 26 modeled-sample and
-one boundary-sample**. These are evidence categories, not a coverage percentage
+The current inventory has **42 entries: 13 source-only, 27 modeled-sample and
+two boundary-sample**. These are evidence categories, not a coverage percentage
 or 42 independently established semantic guarantees. One probe can inform
 several feature rows; reference counts are not distinct target observations.
 This inventory covers the assurance feature catalogue, not every solver,
@@ -88,6 +88,17 @@ They are not credited as feature-specific semantic mutation coverage. Most
 individual feature rows still lack dedicated semantic mutations; their gaps say
 so rather than turning validator corruption checks into semantic evidence.
 
+KONG-1 adds feature-specific controls for the raw-path and SNI rows. The
+normalization regression tests selected routes after deliberately skipping
+percent, dot and slash stages or decoding a reserved slash. The model-oracle
+protocol checks the same authored raw inputs. A mocked harness mutant removes
+curl's `--path-as-is` and fails before the target request can be credited.
+Separate SNI harness mutants suppress a compatible wildcard target match,
+pretend traditional accepts a wildcard config, or replace the expected schema
+failure with an unrelated Docker error. These controls establish sensitivity
+of the fixture/harness to those faults; the pinned real-Kong observations remain
+the independent target evidence.
+
 ## Priority gaps that remain visible
 
 - Authentication samples cover Key Auth, Basic Auth and JWT with public synthetic
@@ -111,8 +122,15 @@ so rather than turning validator corruption checks into semantic evidence.
   exactness for the feature. These samples do not cover raw mixed-case request
   Host normalization, large/truncated header sets, service hot reload or stream
   plugin execution.
-- Raw-path normalization, wildcard SNI and stream criteria retain source-only
-  target evidence.
+- Nine raw-path normalization probes per router cover selected percent,
+  dot-segment and slash combinations, not arbitrary URI bytes or malformed
+  transport paths. The pinned target tuples were fixed from Kong source before
+  comparison with the Soundcheck normalizer.
+- Wildcard route SNI is an unsupported shared-profile boundary: traditional
+  3.9.3 rejects the config, while seven compatible-only target observations
+  exercise its wildcard transform. The latter are whole-config Unknown checks,
+  not conservative/exact modeled agreement. A compatible-only proof profile is
+  still unimplemented. Stream criteria remain source-only.
 - Admin-port recognition is limited to the declared default-port heuristic, not
   discovery of arbitrary deployed Admin APIs. Several unresolved relationship
   forms have local fail-closed checks without a live boundary matrix.

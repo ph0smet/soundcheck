@@ -294,6 +294,9 @@
   ../bench/kong/conformance/category-probes.tsv
   ../bench/kong/conformance/hosts.yaml
   ../bench/kong/conformance/hosts-probes.tsv
+  ../bench/kong/conformance/sni.yaml
+  ../bench/kong/conformance/sni-traditional.yaml
+  ../bench/kong/conformance/sni-probes.tsv
   ../bench/kong/conformance/boundaries.yaml
   ../bench/kong/conformance/boundaries-probes.tsv
   ../bench/kong/conformance/ip.yaml
@@ -313,13 +316,15 @@
  (alias runtest)
  (deps
   kong_model_oracle_t.sh
-  ../bench/kong/conformance/ip.yaml)
+  ../bench/kong/conformance/ip.yaml
+  ../bench/kong/conformance/paths.yaml)
  (action
   (run
    bash
    %{dep:kong_model_oracle_t.sh}
    %{exe:../bench/kong_model_oracle.exe}
-   %{dep:../bench/kong/conformance/ip.yaml})))
+   %{dep:../bench/kong/conformance/ip.yaml}
+   %{dep:../bench/kong/conformance/paths.yaml})))
 
 (executable
  (name semantic_acceptance_t)
