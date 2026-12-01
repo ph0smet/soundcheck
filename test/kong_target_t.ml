@@ -171,6 +171,18 @@ target: {edition: oss, version: '3.9.5', router_flavor: traditional_compatible}
   let parsed = parse_config source in
   check "shared wildcard remains outside fragment"
     (Result.is_error (Fragment.check parsed));
+  List.iter
+    (fun sni ->
+      let source =
+        Printf.sprintf
+          "services: [{name: api, routes: [{name: checked, protocols: [https], paths: [/checked], snis: ['%s']}]}]"
+          sni
+      in
+      let parsed = parse_config source in
+      check ("legacy valid exact SNI remains accepted: " ^ sni)
+        (Result.is_ok (Fragment.check parsed)))
+    [ "api.example.com"; "API.EXAMPLE.COM"; "api.example.com.";
+      "foo_bar"; "-foo.example" ];
   let legacy_final_dot =
     parse_config
       "services: [{name: api, routes: [{name: final-dot, paths: [/final-dot], protocols: [https], snis: ['api.example.com.']}]}]"
@@ -184,6 +196,22 @@ target: {edition: oss, version: '3.9.5', router_flavor: traditional_compatible}
     (Ir.evaluate legacy_final_dot
        (request ~path:"/final-dot" ~scheme:"https" ~sni:"api.example.com.")
      = Ir.Deny);
+  List.iter
+    (fun sni ->
+      let source =
+        Printf.sprintf
+          "services: [{name: api, routes: [{name: checked, protocols: [https], paths: [/checked], snis: ['%s']}]}]"
+          sni
+      in
+      let parsed = parse_config source in
+      check ("legacy invalid exact SNI fails closed: " ^ sni)
+        (Result.is_error (Fragment.check parsed));
+      match Verify.run ~property:(Verify.No_anonymous_access "/checked") source with
+      | Ok { Report.result = Report.Unknown _;
+             assurance = Some { status = Report.Unsupported; _ }; _ } -> ()
+      | _ -> failwith ("legacy invalid exact SNI received a verdict: " ^ sni))
+    [ "api.example.com:443"; "127.0.0.1"; "api..example.com";
+      "foo-.example"; "foo@bar" ];
   check "traditional wildcard outside fragment"
     (Result.is_error (Fragment.check ~target:traditional parsed));
   check "compatible wildcard enters bounded fragment"

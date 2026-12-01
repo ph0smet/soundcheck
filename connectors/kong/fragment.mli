@@ -28,6 +28,7 @@ val supported_compatible_wildcard : string -> bool
 val supported_target_sni : Target.t -> string -> bool
 (** Conservative target-schema subset for every route SNI. *)
 
+val valid_legacy_exact_sni : string -> bool
 (** Pinned traditional-route exact-SNI load boundary for the shared v11 profile. *)
 
 val check : ?target:Target.t -> ?allow_acl:bool -> Ast.config -> (unit, string) result

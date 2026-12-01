@@ -74,6 +74,7 @@ let profile =
     unsupported =
       [ feature "unsupported-path-regex" "non-regular or untranslated regex constructs make the whole result unknown";
         feature "wildcard-sni" "wildcard route SNI is invalid for Kong 3.9.3 traditional routing; shared verification fails closed";
+        feature "invalid-sni-schema" "malformed exact route SNI rejected by pinned Kong 3.9.3 fails closed";
         feature "unrecognized-plugin" "unmodeled plugins can alter routing, guards or upstream targets; whole-config verification fails closed";
         feature "nested-plugin-reference" "explicit nested plugin relationships are not resolved";
         feature "consumer-scoped-plugin" "consumer-scoped plugins require a richer principal identity model";
@@ -131,7 +132,8 @@ let selected_profile_for_target ?target ~acl () =
       unsupported =
         (List.filter
            (fun (feature : feature) ->
-             not compatible || feature.code <> "wildcard-sni")
+             feature.code <> "invalid-sni-schema"
+             && (not compatible || feature.code <> "wildcard-sni"))
            base.unsupported)
         @ [ feature "target-sni-schema"
               "route SNIs outside the pinned router schema subset fail closed before proof" ] }
@@ -224,6 +226,12 @@ let route_findings ?target ?(acl = false) ?service (route : Ast.route) =
        | None when Lower.has_wildcard_sni route ->
          [ location "wildcard-sni"
              "route has wildcard SNI invalid in the traditional router; the shared profile fails closed" ]
+       | None
+         when List.exists
+                (fun sni -> not (Fragment.valid_legacy_exact_sni sni))
+                route.snis ->
+         [ location "invalid-sni-schema"
+             "route has an exact SNI rejected by the pinned traditional route schema" ]
        | Some target
          when List.exists
                 (fun sni -> not (Fragment.supported_target_sni target sni))
@@ -360,7 +368,7 @@ let assess ?target ?(acl = false) (config : Ast.config) =
       List.exists
         (fun finding ->
           List.mem finding.code
-            [ "unsupported-path-regex"; "wildcard-sni";
+            [ "unsupported-path-regex"; "wildcard-sni"; "invalid-sni-schema";
               "target-sni-schema";
               "consumer-scoped-plugin";
               "unrecognized-plugin"; "nested-plugin-reference";

@@ -97,6 +97,28 @@ let supported_target_sni (target : Target.t) sni =
     && supported_compatible_wildcard sni
   else supported_dns_name sni
 
+let valid_legacy_exact_sni value =
+  (* Both pinned route schemas call kong.tools.ip.normalize_ip. Its name path
+     accepts ASCII letters/digits, '-', '.', and '_', permits a leading dash
+     and one final dot, but rejects empty interior labels and trailing dashes.
+     All-digit/dot strings are classified as IPs; a port is never a valid SNI.
+     Keep these accepted legacy spellings instead of applying schema-3's
+     deliberately smaller DNS subset to the shared v11 profile. *)
+  let allowed = function
+    | 'a' .. 'z' | 'A' .. 'Z' | '0' .. '9' | '-' | '.' | '_' -> true
+    | _ -> false
+  in
+  let ip_shaped = function '0' .. '9' | '.' -> true | _ -> false in
+  let labels = String.split_on_char '.' value in
+  let last = List.length labels - 1 in
+  value <> "" && String.for_all allowed value
+  && not (String.for_all ip_shaped value)
+  && List.for_all
+       (fun (index, label) ->
+         if label = "" then index = last && String.ends_with ~suffix:"." value
+         else label.[String.length label - 1] <> '-')
+       (List.mapi (fun index label -> (index, label)) labels)
+
 let check ?target ?(allow_acl = false) (cfg : Ast.config) : (unit, string) result =
   match List.find_opt
       (fun (plugin : Ast.plugin) ->
@@ -144,7 +166,7 @@ let check ?target ?(allow_acl = false) (cfg : Ast.config) : (unit, string) resul
                match target with
                | Some target -> not (supported_target_sni target sni)
                | None ->
-                 String.contains sni '*')
+                 String.contains sni '*' || not (valid_legacy_exact_sni sni))
              (route_snis cfg) with
      | Some (service, route, sni) ->
        Error
