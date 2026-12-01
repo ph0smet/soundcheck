@@ -22,7 +22,8 @@ val pattern_of : string -> string
 val findings : Ast.config -> finding list
 (** Every path outside the supported fragment, in service-then-route order. *)
 
-val check : Ast.config -> (unit, string) result
+val check : ?allow_acl:bool -> Ast.config -> (unit, string) result
 (** [Ok ()] if the whole config is inside the supported fragment, otherwise
     [Error reason] naming top-level routing, the first unsupported plugin scope,
-    or every offending regex route. *)
+    or every offending regex route. [allow_acl] is used only after the v2
+    Consumer/ACL boundary has been checked. *)

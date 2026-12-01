@@ -38,6 +38,14 @@ type property =
     }
       (** anonymous denied except on explicit public prefixes; authenticated
           access throughout and anonymous access on each exception preserved *)
+  | Consumer_acl_access of {
+      path_prefix : string;
+      method_ : string option;
+      host : string option;
+      identities : Consumer_acl.identity list;
+      allowed_consumers : string list;
+    }
+      (** schema-v2 frozen complete identity mapping and named ACL access *)
 
 (* Shared by the artifact reader and the typed API, so callers cannot bypass the
    strict exception boundary by constructing a property directly. *)
@@ -135,6 +143,29 @@ let protected_prefix_contract ~path_prefix ~method_ ~host ~public_path_prefixes 
               (Ir.And [ scope; Ir.Is_anonymous; Ir.Path_prefix prefix ]))
           prefixes }
 
+let consumer_acl_contract ~path_prefix ~method_ ~host ~allowed_consumers : Contract.t =
+  let scope = request_scope ~path_prefix ~method_ ~host in
+  let description = scope_description ~path_prefix ~method_ ~host in
+  let allowed = Ir.Or (List.map (fun name -> Ir.Principal_is name) allowed_consumers) in
+  { Contract.name = "consumer-acl-access";
+    description =
+      "Only the frozen named Consumers may reach " ^ description
+      ^ "; credential validation and Consumer binding are externally enforced";
+    clauses =
+      [ Contract.must_deny ~name:"anonymous-access-denied"
+          ~description:("Anonymous requests are denied for " ^ description)
+          (Ir.And [ scope; Ir.Is_anonymous ]);
+        Contract.must_deny ~name:"unlisted-consumer-access-denied"
+          ~description:("Consumers outside the frozen allowed set are denied for " ^ description)
+          (Ir.And [ scope; Ir.Requires_auth; Ir.Not allowed ]) ]
+      @ List.map
+          (fun name ->
+            Contract.must_allow
+              ~name:("consumer-" ^ name ^ "-access-allowed")
+              ~description:(Printf.sprintf "Consumer %S is allowed for %s under externally enforced credential identity" name description)
+              (Ir.And [ scope; Ir.Principal_is name ]))
+          allowed_consumers }
+
 (* The core property template plus the connector lift that explains its
    counterexample in Kong's own vocabulary. The lift uses the same structural
    [reach_via] predicate and complete modeled winner/guard checks as the query.
@@ -172,6 +203,7 @@ let resolve (cfg : Ast.config) :
   | Authenticated_access _ -> None
   | Network_restricted_access _ -> None
   | Protected_prefix_with_public_exceptions _ -> None
+  | Consumer_acl_access _ -> None
   | No_shadowed_routes -> None
 
 let report_clause (clause : Contract.clause) : Report.clause =
@@ -182,7 +214,7 @@ let report_clause (clause : Contract.clause) : Report.clause =
        | Contract.Must_deny _ -> Report.Must_deny
        | Contract.Must_allow _ -> Report.Must_allow) }
 
-let report_assurance (assessment : Assurance.assessment) : Report.assurance =
+let report_assurance ?(acl = false) (assessment : Assurance.assessment) : Report.assurance =
   let status =
     match assessment.status with
     | Assurance.Within_profile -> Report.Within_profile
@@ -198,9 +230,9 @@ let report_assurance (assessment : Assurance.assessment) : Report.assurance =
           detail = finding.detail })
       assessment.findings
   in
-  { profile = Assurance.profile.id; status; findings }
+  { profile = (Assurance.selected_profile ~acl).id; status; findings }
 
-let contract_outcome ?(show_source = false) ~lift_denied cfg policy :
+let contract_outcome ?(show_source = false) ?(named_consumer = false) ~lift_denied cfg policy :
     Contract_verify.result -> Report.outcome * Report.clause option = function
   | Contract_verify.Proved -> (Report.Proved, None)
   | Contract_verify.Vacuous clause ->
@@ -217,17 +249,17 @@ let contract_outcome ?(show_source = false) ~lift_denied cfg policy :
       match clause with
       | Contract.Must_deny _ -> lift_denied model
       | Contract.Must_allow _ ->
-        Lift.functionality_counterexample ~show_source cfg policy model
+        Lift.functionality_counterexample ~show_source ~named_consumer cfg policy model
     in
     (Report.Violated counterexample, Some (report_clause clause))
   | Contract_verify.Unknown reason -> (Report.Unknown reason, None)
 
-let run_contract_with_trace ?z3 ?(show_source = false) ~lift_denied cfg policy contract =
+let run_contract_with_trace ?z3 ?(show_source = false) ?(named_consumer = false) ~lift_denied cfg policy contract =
   let result, trace = Contract_verify.run_with_trace ?z3 policy contract in
-  (contract_outcome ~show_source ~lift_denied cfg policy result, trace)
+  (contract_outcome ~show_source ~named_consumer ~lift_denied cfg policy result, trace)
 
-let run_contract ?z3 ?(show_source = false) ~lift_denied cfg policy contract =
-  fst (run_contract_with_trace ?z3 ~show_source ~lift_denied cfg policy contract)
+let run_contract ?z3 ?(show_source = false) ?(named_consumer = false) ~lift_denied cfg policy contract =
+  fst (run_contract_with_trace ?z3 ~show_source ~named_consumer ~lift_denied cfg policy contract)
 
 (* Verify a decK config (as text) against [property]. [Error] is a caller-level
    failure (malformed config or an unsupported output option), while [Ok report]
@@ -292,6 +324,7 @@ let run_with_trace ?z3 ?emit_smt ~(property : property) (config : string) :
     | Authenticated_access { path_prefix; _ }
     | Network_restricted_access { path_prefix; _ }
     | Protected_prefix_with_public_exceptions { path_prefix; _ } -> Some path_prefix
+    | Consumer_acl_access { path_prefix; _ } -> Some path_prefix
     | Rate_limit_on_public | No_shadowed_routes | Admin_api_not_reachable _ -> None
   in
   match property_scope with
@@ -315,7 +348,8 @@ let run_with_trace ?z3 ?emit_smt ~(property : property) (config : string) :
     (match Validate.check cfg with
      | Error _ as error -> error
      | Ok () ->
-    let assurance = report_assurance (Assurance.assess cfg) in
+    let acl = match property with Consumer_acl_access _ -> true | _ -> false in
+    let assurance = report_assurance ~acl (Assurance.assess ~acl cfg) in
     let contract, show_source, lift_denied =
       match property with
       | Authenticated_access { path_prefix; method_; host } ->
@@ -337,6 +371,14 @@ let run_with_trace ?z3 ?emit_smt ~(property : property) (config : string) :
         ( Some (protected_prefix_contract ~path_prefix ~method_ ~host ~public_path_prefixes),
           false,
           Lift.counterexample cfg )
+      | Consumer_acl_access
+          { path_prefix; method_; host; allowed_consumers; _ } ->
+        ( Some (consumer_acl_contract ~path_prefix ~method_ ~host ~allowed_consumers),
+          false,
+          Lift.counterexample
+            ~named_consumer:true
+            ~missing:"the selected route does not enforce the frozen Consumer/ACL allow set; credential identity is an external assumption."
+            cfg )
       | _ -> (None, false, Lift.counterexample cfg)
     in
     if Option.is_some contract && Option.is_some emit_smt then
@@ -350,17 +392,34 @@ let run_with_trace ?z3 ?emit_smt ~(property : property) (config : string) :
          | Some (prop, _) -> (prop.name, prop.description)
          | None -> (Shadowing.name, Shadowing.description))
       in
+      let acl_boundary = match property with
+        | Consumer_acl_access { identities; _ } ->
+          Consumer_acl.check ~frozen_identities:identities cfg
+        | _ -> Ok ()
+      in
+      let assurance = match acl_boundary with
+        | Ok () -> assurance
+        | Error reason ->
+          { assurance with
+            status = Report.Unsupported;
+            findings = assurance.findings @
+              [ { Report.code = "consumer-acl-boundary";
+                  service = None; route = None; detail = reason } ] }
+      in
       let (outcome, clause), trace =
       (* Check the decidability boundary BEFORE encoding: a config outside the
          supported fragment must report [unknown], never a quiet pass. *)
-      match Fragment.check cfg with
+      match Fragment.check ~allow_acl:acl cfg with
       | Error reason -> ((Report.Unknown reason, None), None)
       | Ok () ->
+        (match acl_boundary with
+         | Error reason -> ((Report.Unknown reason, None), None)
+         | Ok () ->
         let policy = Lower.to_policy cfg in
         match contract with
         | Some contract ->
           let outcome, trace =
-            run_contract_with_trace ?z3 ~show_source ~lift_denied cfg policy contract
+            run_contract_with_trace ?z3 ~show_source ~named_consumer:acl ~lift_denied cfg policy contract
           in
           (outcome, Some trace)
         | None ->
@@ -385,7 +444,7 @@ let run_with_trace ?z3 ?emit_smt ~(property : property) (config : string) :
                 | Solve.Violated m -> (Report.Violated (lift m), None)
                 | Solve.Unknown s -> (Report.Unknown s, None))
           in
-          (outcome, None)
+          (outcome, None))
       in
       Ok ({ Report.result = outcome;
            property_name = name;

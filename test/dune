@@ -118,6 +118,28 @@
  (libraries soundcheck_core soundcheck_kong))
 
 (test
+ (name consumer_acl_t)
+ (libraries soundcheck_core soundcheck_kong str)
+ (deps fixtures/consumer_acl/contract.yaml
+       ../bench/kong/conformance/acl.yaml
+       ../bench/kong/conformance/acl-inverted.yaml
+       ../bench/kong/conformance/acl-missing.yaml))
+
+(rule
+ (alias runtest)
+ (deps kong_consumer_acl_adapters_t.sh
+       fixtures/consumer_acl/contract.yaml
+       ../bench/kong/conformance/acl.yaml
+       ../bench/kong/conformance/acl-inverted.yaml
+       ../bench/kong/conformance/acl-missing.yaml)
+ (action
+  (run bash %{dep:kong_consumer_acl_adapters_t.sh} %{exe:../cli/main.exe}
+       %{dep:fixtures/consumer_acl/contract.yaml}
+       %{dep:../bench/kong/conformance/acl.yaml}
+       %{dep:../bench/kong/conformance/acl-inverted.yaml}
+       %{dep:../bench/kong/conformance/acl-missing.yaml})))
+
+(test
  (name public_exceptions_t)
  (libraries soundcheck_core soundcheck_kong))
 

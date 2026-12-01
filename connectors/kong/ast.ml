@@ -27,6 +27,17 @@ type plugin = {
   run_on_preflight : bool;
       (* Key Auth/JWT default this to true. When false, OPTIONS requests bypass
          that plugin's authentication check. *)
+  always_use_authenticated_groups : bool;
+      (* ACL may override Consumer record groups with groups injected by another
+         authentication source. The bounded Consumer/ACL slice rejects that
+         switch instead of silently reading the Consumer map. *)
+  key_names : string list;
+  key_in_header : bool;
+  key_in_query : bool;
+  key_in_body : bool;
+      (* Key Auth credential inputs. The bounded ACL flow requires one header
+         source and excludes query/body credentials so the valid-key assumption
+         has an actual modeled transport path. *)
 }
 
 type route = {

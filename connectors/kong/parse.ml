@@ -388,16 +388,43 @@ let plugin_at where value =
     where "protocols" fields;
   let config_at where value =
     let fields = object_at where value in
+    let only_fields allowed =
+      List.iter
+        (fun (key, _) ->
+          if not (List.mem key allowed) then
+            raise (Invalid_config (Printf.sprintf "%s has unsupported field %S" where key)))
+        fields
+    in
     (match name with
      | "ip-restriction" ->
        List.iter (fun key -> field_at string_array_at where key fields)
          [ "allow"; "deny" ]
      | "request-termination" -> field_at string_at where "trigger" fields
-     | "key-auth" | "key-auth-enc" | "jwt" | "basic-auth" | "oauth2"
+     | "acl" ->
+       only_fields [ "allow"; "deny"; "hide_groups_header";
+                     "always_use_authenticated_groups" ];
+       if List.mem_assoc "allow" fields = List.mem_assoc "deny" fields then
+         raise (Invalid_config
+           (where ^ " requires exactly one of allow or deny"));
+       List.iter (fun key -> field_at string_array_at where key fields)
+         [ "allow"; "deny" ];
+       field_at ~nullable:false bool_at where "always_use_authenticated_groups" fields;
+       field_at ~nullable:false bool_at where "hide_groups_header" fields
+     | "key-auth" ->
+       only_fields
+         [ "key_names"; "hide_credentials"; "anonymous"; "key_in_header";
+           "key_in_query"; "key_in_body"; "run_on_preflight"; "realm" ];
+       field_at string_array_at where "key_names" fields;
+       List.iter (fun key -> field_at ~nullable:false bool_at where key fields)
+         [ "hide_credentials"; "key_in_header"; "key_in_query";
+           "key_in_body"; "run_on_preflight" ];
+       List.iter (fun key -> field_at string_at where key fields)
+         [ "anonymous"; "realm" ]
+     | "key-auth-enc" | "jwt" | "basic-auth" | "oauth2"
      | "hmac-auth" | "ldap-auth" | "ldap-auth-advanced" | "openid-connect"
      | "mtls-auth" ->
        field_at string_at where "anonymous" fields;
-       if name = "key-auth" || name = "jwt" then
+       if name = "jwt" then
          field_at ~nullable:false bool_at where "run_on_preflight" fields
      | _ -> ())
   in
@@ -509,7 +536,27 @@ let plugin_of x =
          run_on_preflight =
            (match cfg with
             | Some value -> bool_in "run_on_preflight" value ~default:true
-            | None -> true) }
+            | None -> true);
+         always_use_authenticated_groups =
+           (match cfg with
+            | Some value -> bool_in "always_use_authenticated_groups" value ~default:false
+            | None -> false);
+         key_names =
+           (match cfg with
+            | Some value ->
+              (match member "key_names" value with
+               | None -> [ "apikey" ]
+               | raw -> string_list raw)
+            | None -> [ "apikey" ]);
+         key_in_header =
+           (match cfg with Some value -> bool_in "key_in_header" value ~default:true
+            | None -> true);
+         key_in_query =
+           (match cfg with Some value -> bool_in "key_in_query" value ~default:true
+            | None -> true);
+         key_in_body =
+           (match cfg with Some value -> bool_in "key_in_body" value ~default:false
+            | None -> false) }
         : Ast.plugin)
   | _ -> None
 

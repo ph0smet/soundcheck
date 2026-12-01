@@ -87,10 +87,11 @@ let wildcard_sni (cfg : Ast.config) =
     |> List.find_map (fun (top : Ast.top_level_route) ->
            in_route "<no-service>" top.route)
 
-let check (cfg : Ast.config) : (unit, string) result =
+let check ?(allow_acl = false) (cfg : Ast.config) : (unit, string) result =
   match List.find_opt
       (fun (plugin : Ast.plugin) ->
-        Plugin_support.active_http plugin && not (Plugin_support.known plugin.name))
+        Plugin_support.active_http plugin
+        && not (Plugin_support.known plugin.name || (allow_acl && plugin.name = "acl")))
       (Plugin_support.all cfg) with
   | Some plugin ->
     Error (Printf.sprintf
